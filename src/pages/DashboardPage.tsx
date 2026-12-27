@@ -1,0 +1,591 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
+import { es } from 'date-fns/locale'
+import {
+  CalendarDays,
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  CirclePlay,
+  Dices,
+  Sparkles,
+  TrendingUp,
+  Trophy,
+  UsersRound,
+} from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+import { EditGameModal } from '../components/game/EditGameModal'
+import { GameCard } from '../components/game/GameCard'
+import { RecordGameModal } from '../components/game/RecordGameModal'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { PageHeader } from '../components/ui/PageHeader'
+import { StatCard } from '../components/ui/StatCard'
+import { ErrorState } from '../components/ui/States'
+import { useAppData } from '../hooks/useAppData'
+import { deleteGame } from '../lib/api'
+import {
+  buildHeatmap,
+  buildMonthGrid,
+  countGamesByDay,
+  fromISODate,
+  type HeatmapDay,
+} from '../lib/calendar'
+import { cn } from '../lib/cn'
+import { capitalize, formatGameDate, pluralize, todayISO } from '../lib/format'
+import {
+  computeCharacterStats,
+  getFinishedGames,
+  getRanking,
+  type GameWithPlayers,
+} from '../lib/metrics'
+import { APP_DATA_KEY } from '../lib/queryClient'
+
+const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+const HEAT_STEP = 15 // 0.75rem de celda + 3px de separación
+const HEATMAP_WEEKS = 53
+
+function shiftMonth(year: number, month: number, delta: number) {
+  const date = new Date(year, month + delta, 1, 12)
+  return { year: date.getFullYear(), month: date.getMonth() }
+}
+
+function monthTitle(year: number, month: number): string {
+  return capitalize(format(new Date(year, month, 1, 12), "MMMM 'de' yyyy", { locale: es }))
+}
+
+function Heatmap({
+  countsByDay,
+  today,
+  selectedDay,
+  onSelectDay,
+}: {
+  countsByDay: Record<string, number>
+  today: string
+  selectedDay: string
+  onSelectDay: (iso: string) => void
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const heatmap = useMemo(() => buildHeatmap(countsByDay, today, HEATMAP_WEEKS), [countsByDay, today])
+  const totalYearGames = useMemo(
+    () => heatmap.weeks.flatMap((week) => week.days).reduce((sum, day) => sum + day.count, 0),
+    [heatmap],
+  )
+
+  useEffect(() => {
+    const element = scrollRef.current
+    if (!element) return
+    // Mostrar siempre las semanas más recientes, también al girar el móvil.
+    const scrollToLatest = () => {
+      element.scrollLeft = element.scrollWidth
+    }
+    scrollToLatest()
+    const observer = new ResizeObserver(scrollToLatest)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [heatmap.weeks.length])
+
+  const describeDay = (day: HeatmapDay) => {
+    const dateLabel = formatGameDate(day.date, 'long')
+    if (day.isFuture) return `${capitalize(dateLabel)}: día futuro`
+    if (day.count === 0) return `${capitalize(dateLabel)}: sin partidas`
+    return `${capitalize(dateLabel)}: ${day.count} ${pluralize(day.count, 'partida', 'partidas')}`
+  }
+
+  return (
+    <section className="panel animate-rise p-4 sm:p-6" aria-labelledby="heatmap-title" style={{ animationDelay: '120ms' }}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 id="heatmap-title" className="font-display text-xl font-semibold tracking-tight text-cream">
+            Mapa de juego
+          </h2>
+          <p className="mt-1 text-sm text-mist">
+            Cada cuadrito es un día. Más brillante, más partidas. Toca uno para ver esa fecha en el calendario.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
+          <span className="rounded-full border border-parques-green/25 bg-parques-green/10 px-3 py-1 text-xs font-semibold text-[#9df5c4]">
+            {totalYearGames} {pluralize(totalYearGames, 'partida', 'partidas')} en el último año
+          </span>
+          <div className="flex items-center gap-1.5 text-[0.65rem] font-semibold text-fog">
+            <span>Menos</span>
+            {[0, 1, 2, 3, 4].map((level) => (
+              <span key={level} className={`heat-cell heat-${level} !h-2.5 !w-2.5 !rounded-[0.2rem]`} />
+            ))}
+            <span>Más</span>
+          </div>
+        </div>
+      </div>
+
+      <div ref={scrollRef} className="thin-scroll mt-5 overflow-x-auto pb-2">
+        <div className="min-w-max">
+          <div className="flex gap-[3px]">
+            <div className="w-7 shrink-0" aria-hidden="true" />
+            <div className="relative h-5" style={{ width: heatmap.weeks.length * HEAT_STEP }}>
+              {heatmap.monthLabels.map((item) => (
+                <span
+                  key={`${item.weekIndex}-${item.label}`}
+                  className="absolute top-0 text-[0.65rem] leading-none font-semibold text-fog"
+                  style={{ left: item.weekIndex * HEAT_STEP }}
+                >
+                  {item.label}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex gap-[3px]">
+            <div className="grid w-7 shrink-0 gap-[3px]" aria-hidden="true">
+              {['Lun', '', 'Mié', '', 'Vie', '', 'Dom'].map((label, index) => (
+                <span key={index} className="flex h-3 items-center text-[0.6rem] leading-none text-fog">
+                  {label}
+                </span>
+              ))}
+            </div>
+
+            {heatmap.weeks.map((week, weekIndex) => (
+              <div key={weekIndex} className="grid gap-[3px]">
+                {week.days.map((day) => (
+                  <button
+                    key={day.date}
+                    type="button"
+                    className={cn(
+                      'heat-cell',
+                      `heat-${day.level}`,
+                      day.isFuture && 'heat-cell-future',
+                      selectedDay === day.date && 'heat-cell-selected',
+                    )}
+                    title={describeDay(day)}
+                    aria-label={describeDay(day)}
+                    aria-pressed={selectedDay === day.date}
+                    onClick={() => onSelectDay(day.date)}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export function DashboardPage() {
+  const { data, isPending, error, refetch } = useAppData()
+  const queryClient = useQueryClient()
+  const today = todayISO()
+
+  const [selectedDay, setSelectedDay] = useState(today)
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date()
+    return { year: now.getFullYear(), month: now.getMonth() }
+  })
+  const [recordOpen, setRecordOpen] = useState(false)
+  const [recordDate, setRecordDate] = useState(today)
+  const [editingGame, setEditingGame] = useState<GameWithPlayers | null>(null)
+  const [deletingGame, setDeletingGame] = useState<GameWithPlayers | null>(null)
+
+  const deleteMutation = useMutation({
+    mutationFn: (gameId: string) => deleteGame(gameId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: APP_DATA_KEY })
+      toast.success('Partida eliminada. El ranking ya está actualizado.')
+      setDeletingGame(null)
+    },
+    onError: (mutationError) => {
+      toast.error(mutationError instanceof Error ? mutationError.message : 'No se pudo eliminar la partida.')
+    },
+  })
+
+  const charactersById = useMemo(
+    () => new Map((data?.characters ?? []).map((character) => [character.id, character])),
+    [data],
+  )
+  const finishedGames = useMemo(() => (data ? getFinishedGames(data) : []), [data])
+  const countsByDay = useMemo(() => (data ? countGamesByDay(data.games) : {}), [data])
+  const ranking = useMemo(() => (data ? getRanking(computeCharacterStats(data)) : []), [data])
+  const leader = ranking[0]
+  const activeCharacters = (data?.characters ?? []).filter((character) => character.is_active).length
+  const totalDays = Object.keys(countsByDay).length
+
+  const monthGrid = useMemo(
+    () => buildMonthGrid(calendarMonth.year, calendarMonth.month, today),
+    [calendarMonth, today],
+  )
+  const gamesForDay = useMemo(
+    () => finishedGames.filter((game) => game.played_on === selectedDay),
+    [finishedGames, selectedDay],
+  )
+  const monthGameCount = useMemo(
+    () =>
+      finishedGames.filter((game) => {
+        const date = fromISODate(game.played_on)
+        return date.getFullYear() === calendarMonth.year && date.getMonth() === calendarMonth.month
+      }).length,
+    [finishedGames, calendarMonth],
+  )
+
+  if (isPending) {
+    return (
+      <div className="space-y-5">
+        <div className="h-28 animate-pulse rounded-3xl bg-white/[0.04]" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="h-32 animate-pulse rounded-3xl bg-white/[0.045]" />
+          ))}
+        </div>
+        <div className="h-64 animate-pulse rounded-3xl bg-white/[0.04]" />
+      </div>
+    )
+  }
+
+  if (error || !data) {
+    return <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
+  }
+
+  const openRecord = (date: string) => {
+    setRecordDate(date)
+    setRecordOpen(true)
+  }
+
+  const focusDay = (iso: string) => {
+    setSelectedDay(iso)
+    const date = fromISODate(iso)
+    setCalendarMonth({ year: date.getFullYear(), month: date.getMonth() })
+  }
+
+  const handleCreated = (iso: string) => {
+    focusDay(iso)
+  }
+
+  const selectedDateLabel = capitalize(formatGameDate(selectedDay, 'long'))
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Dashboard"
+        title="Así va la casa."
+        description="Mira de un vistazo qué días se ha jugado, quién lidera y registra las partidas de cualquier fecha."
+        actions={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => openRecord(selectedDay)}>
+              <CalendarPlus size={17} aria-hidden="true" />
+              Agregar partida
+            </button>
+            <Link to="/mesa" className="btn btn-primary">
+              <CirclePlay size={18} aria-hidden="true" />
+              Nueva partida
+            </Link>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <StatCard
+          icon={Dices}
+          label="Partidas"
+          value={String(finishedGames.length)}
+          hint={
+            finishedGames.length === 0
+              ? 'La primera noche está pendiente'
+              : `Repartidas en ${totalDays} ${pluralize(totalDays, 'día', 'días')} de juego`
+          }
+          accent="#8a8bff"
+        />
+        <StatCard
+          icon={CalendarDays}
+          label="Días jugados"
+          value={String(totalDays)}
+          hint={
+            finishedGames.length === 0
+              ? 'Sin partidas finalizadas'
+              : `Última: ${formatGameDate(finishedGames[0].played_on, 'medium')}`
+          }
+          accent="#3fcb8e"
+          delay={60}
+        />
+        <StatCard
+          icon={Trophy}
+          label="Líder actual"
+          value={leader ? leader.character.name : '—'}
+          hint={
+            leader
+              ? `Suma ${leader.totalPositions} · ${leader.games} ${pluralize(leader.games, 'partida', 'partidas')}`
+              : 'Se estrena con la primera partida'
+          }
+          accent="#f6c453"
+          delay={120}
+        />
+        <StatCard
+          icon={UsersRound}
+          label="Personajes activos"
+          value={String(activeCharacters)}
+          hint="Disponibles para elegir en la mesa"
+          accent="#f27bb5"
+          delay={180}
+        />
+      </div>
+
+      <div className="mt-5 lg:mt-6">
+        <Heatmap countsByDay={countsByDay} today={today} selectedDay={selectedDay} onSelectDay={focusDay} />
+      </div>
+
+      <div className="mt-5 grid gap-5 lg:mt-6 xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+        {/* Calendario mensual */}
+        <section className="panel animate-rise p-4 sm:p-5" aria-labelledby="calendar-title" style={{ animationDelay: '180ms' }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="calendar-title" className="font-display text-xl font-semibold tracking-tight text-cream">
+                {monthTitle(calendarMonth.year, calendarMonth.month)}
+              </h2>
+              <p className="mt-0.5 text-xs text-fog">
+                {monthGameCount === 0
+                  ? 'Sin partidas registradas este mes'
+                  : `${monthGameCount} ${pluralize(monthGameCount, 'partida', 'partidas')} este mes`}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                className="icon-button h-9 w-9 rounded-xl"
+                onClick={() => setCalendarMonth((current) => shiftMonth(current.year, current.month, -1))}
+                aria-label="Mes anterior"
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  const now = new Date()
+                  setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() })
+                  setSelectedDay(today)
+                }}
+              >
+                Hoy
+              </button>
+              <button
+                type="button"
+                className="icon-button h-9 w-9 rounded-xl"
+                onClick={() => setCalendarMonth((current) => shiftMonth(current.year, current.month, 1))}
+                aria-label="Mes siguiente"
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-5 grid grid-cols-7 gap-1.5" role="grid" aria-label="Calendario de partidas">
+            {WEEKDAY_LABELS.map((label) => (
+              <div
+                key={label}
+                role="columnheader"
+                className="pb-1 text-center text-[0.62rem] font-bold tracking-[0.14em] text-fog uppercase"
+              >
+                {label}
+              </div>
+            ))}
+
+            {monthGrid.map((day) => {
+              const count = countsByDay[day.date] ?? 0
+              const isSelected = selectedDay === day.date
+              const label = `${formatGameDate(day.date, 'long')}: ${
+                count === 0 ? 'sin partidas' : `${count} ${pluralize(count, 'partida', 'partidas')}`
+              }`
+              return (
+                <button
+                  key={day.date}
+                  type="button"
+                  role="gridcell"
+                  onClick={() => {
+                    setSelectedDay(day.date)
+                    if (!day.inMonth) {
+                      const date = fromISODate(day.date)
+                      setCalendarMonth({ year: date.getFullYear(), month: date.getMonth() })
+                    }
+                  }}
+                  aria-label={label}
+                  aria-pressed={isSelected}
+                  aria-current={day.isToday ? 'date' : undefined}
+                  className={cn(
+                    'group relative flex min-h-[3.3rem] flex-col justify-between rounded-2xl border p-1.5 text-left transition sm:min-h-[4.35rem] sm:p-2',
+                    day.inMonth ? 'bg-white/[0.025]' : 'bg-transparent opacity-35 hover:opacity-70',
+                    count > 0
+                      ? count >= 3
+                        ? 'border-parques-green/35 bg-parques-green/[0.16] hover:border-parques-green/55'
+                        : count === 2
+                          ? 'border-parques-green/30 bg-parques-green/[0.11] hover:border-parques-green/50'
+                          : 'border-parques-green/25 bg-parques-green/[0.07] hover:border-parques-green/45'
+                      : 'border-white/[0.065] hover:border-white/20 hover:bg-white/[0.05]',
+                    day.isToday && !isSelected && 'border-parques-yellow/55',
+                    isSelected &&
+                      'border-brand-300 bg-brand-500/20 ring-2 ring-brand-400/45 ring-offset-2 ring-offset-[#0b1029] hover:border-brand-300',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'font-display tabular inline-flex h-6 min-w-6 items-center justify-center rounded-lg px-1 text-[0.78rem] font-bold leading-none sm:text-sm',
+                      day.isToday ? 'bg-parques-yellow text-night-950' : 'text-cream/90',
+                    )}
+                  >
+                    {day.day}
+                  </span>
+
+                  {count > 0 ? (
+                    <span className="inline-flex w-fit items-center gap-1 rounded-full border border-parques-green/30 bg-night-950/45 px-1.5 py-0.5 text-[0.62rem] leading-none font-bold text-[#9df5c4] sm:px-2 sm:text-[0.65rem]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-parques-green" aria-hidden="true" />
+                      {count}
+                      <span className="hidden sm:inline">{count === 1 ? 'partida' : 'partidas'}</span>
+                    </span>
+                  ) : (
+                    <span className="hidden text-[0.6rem] font-medium text-fog group-hover:inline sm:inline">
+                      {day.isToday ? 'Hoy' : ''}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/[0.06] pt-3.5 text-[0.7rem] text-fog">
+            <span className="inline-flex items-center gap-2">
+              <span className="h-3 w-3 rounded-md border border-parques-green/40 bg-parques-green/25" />
+              Día con partidas
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <span className="h-3 w-3 rounded-md bg-parques-yellow" />
+              Hoy
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <span className="h-3 w-3 rounded-md border border-brand-300 bg-brand-500/30" />
+              Día seleccionado
+            </span>
+          </div>
+        </section>
+
+        {/* Detalle del día seleccionado */}
+        <section className="panel animate-rise flex min-w-0 flex-col p-4 sm:p-5" aria-labelledby="selected-day-title" style={{ animationDelay: '240ms' }}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="eyebrow">Día seleccionado</p>
+              <h2 id="selected-day-title" className="font-display mt-1.5 text-xl leading-tight font-semibold tracking-tight text-cream">
+                {selectedDateLabel}
+              </h2>
+              <p className="mt-1 text-xs text-fog">
+                {gamesForDay.length === 0
+                  ? 'Sin partidas registradas'
+                  : `${gamesForDay.length} ${pluralize(gamesForDay.length, 'partida', 'partidas')} en este día`}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm shrink-0"
+              onClick={() => openRecord(selectedDay)}
+            >
+              <CalendarPlus size={15} aria-hidden="true" />
+              Agregar partida
+            </button>
+          </div>
+
+          <div className="mt-4 flex-1">
+            {gamesForDay.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-night-950/25 px-4 py-8 text-center">
+                <span className="grid h-12 w-12 place-items-center rounded-2xl border border-brand-400/25 bg-brand-500/10 text-brand-300">
+                  <CalendarPlus size={20} aria-hidden="true" />
+                </span>
+                <h3 className="font-display mt-3 text-base font-semibold text-cream">Este día no tiene partidas</h3>
+                <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-mist">
+                  ¿Jugaron y faltó anotarlo? Agrégalo manualmente con los personajes, colores y puestos de esa
+                  noche.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm mt-4"
+                  onClick={() => openRecord(selectedDay)}
+                >
+                  <CalendarPlus size={15} aria-hidden="true" />
+                  Agregar partida de este día
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {gamesForDay.map((game) => (
+                  <GameCard
+                    key={game.id}
+                    game={game}
+                    charactersById={charactersById}
+                    hideDate
+                    onEdit={(item) => setEditingGame(item)}
+                    onDelete={(item) => setDeletingGame(item)}
+                  />
+                ))}
+                <p className="flex items-start gap-2 px-1 pt-1 text-[0.7rem] leading-relaxed text-fog">
+                  <Sparkles size={13} className="mt-0.5 shrink-0 text-brand-300" aria-hidden="true" />
+                  Puedes editar la fecha y los puestos, o eliminar una partida. Los acumulados se recalculan al
+                  instante.
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Accesos rápidos inferiores */}
+      {leader ? (
+        <section className="panel animate-rise mt-5 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 lg:mt-6" style={{ animationDelay: '300ms' }}>
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-parques-yellow/30 bg-parques-yellow/10 text-parques-yellow">
+              <TrendingUp size={20} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-cream">
+                {leader.character.name} lidera con {leader.totalPositions} puntos de suma.
+              </p>
+              <p className="mt-0.5 text-xs text-fog">
+                {leader.wins} {pluralize(leader.wins, 'victoria', 'victorias')} en {leader.games}{' '}
+                {pluralize(leader.games, 'partida', 'partidas')} · promedio {leader.average.toFixed(1)}
+              </p>
+            </div>
+          </div>
+          <Link to="/ranking" className="btn btn-secondary btn-sm shrink-0 self-start sm:self-auto">
+            Ver ranking completo
+            <ChevronRight size={15} aria-hidden="true" />
+          </Link>
+        </section>
+      ) : null}
+
+      <RecordGameModal
+        open={recordOpen}
+        defaultDate={recordDate}
+        onClose={() => setRecordOpen(false)}
+        onCreated={handleCreated}
+      />
+
+      <EditGameModal
+        open={Boolean(editingGame)}
+        game={editingGame}
+        charactersById={charactersById}
+        onClose={() => setEditingGame(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingGame)}
+        title="¿Eliminar esta partida?"
+        message={
+          deletingGame
+            ? `Se borrará la partida del ${formatGameDate(deletingGame.played_on, 'long')} con sus ${deletingGame.players.length} participantes y puestos. El ranking y las estadísticas se recalcularán; esta acción no se puede deshacer.`
+            : ''
+        }
+        confirmLabel="Eliminar partida"
+        cancelLabel="Conservar"
+        tone="danger"
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deletingGame) deleteMutation.mutate(deletingGame.id)
+        }}
+        onClose={() => setDeletingGame(null)}
+      />
+    </>
+  )
+}
