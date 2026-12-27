@@ -16,7 +16,10 @@ export interface CharacterGameEntry {
 
 export interface CharacterStats {
   character: Character
+  /** Partidas jugadas dentro del periodo consultado. */
   games: number
+  /** Partidas jugadas en total (todas las fechas); se usa para desempatar. */
+  overallGames: number
   totalPositions: number
   average: number
   wins: number
@@ -137,6 +140,18 @@ export function computeCharacterStats(data: AppData, range?: DateRange): Charact
   const charactersById = new Map(data.characters.map((character) => [character.id, character]))
   const entriesByCharacter = new Map<string, CharacterGameEntry[]>()
 
+  // Partidas totales de todos los tiempos por personaje (para desempatar).
+  const overallGamesByCharacter = new Map<string, number>()
+  const allFinished = range ? getFinishedGames(data) : finished
+  for (const game of allFinished) {
+    for (const player of game.players) {
+      overallGamesByCharacter.set(
+        player.character_id,
+        (overallGamesByCharacter.get(player.character_id) ?? 0) + 1,
+      )
+    }
+  }
+
   for (const game of finished) {
     const playerCount = game.players.length
     for (const player of game.players) {
@@ -172,6 +187,7 @@ export function computeCharacterStats(data: AppData, range?: DateRange): Charact
     return {
       character: charactersById.get(character.id) ?? character,
       games,
+      overallGames: overallGamesByCharacter.get(character.id) ?? 0,
       totalPositions,
       average: games > 0 ? totalPositions / games : 0,
       wins,
@@ -191,9 +207,10 @@ export interface RankedStat {
 }
 
 /**
- * Ranking: más victorias. Si hay empate, se favorece a quien lleve más
- * partidas jugadas; si persiste, orden alfabético. Solo entran personajes
- * con partidas. Los puestos nunca se repiten.
+ * Ranking: más victorias en el periodo. Si hay empate, se favorece a quien
+ * lleve más partidas jugadas en total (todas las fechas); si persiste,
+ * orden alfabético. Solo entran personajes con partidas en el periodo.
+ * Los puestos nunca se repiten.
  */
 export function getRanking(stats: CharacterStats[]): CharacterStats[] {
   return stats
@@ -202,7 +219,7 @@ export function getRanking(stats: CharacterStats[]): CharacterStats[] {
     .sort(
       (a, b) =>
         b.wins - a.wins ||
-        b.games - a.games ||
+        b.overallGames - a.overallGames ||
         a.character.name.localeCompare(b.character.name, 'es'),
     )
 }

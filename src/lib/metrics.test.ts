@@ -78,6 +78,7 @@ describe('métricas de personajes', () => {
     const stats = computeCharacterStats(data)
     const anaStats = stats.find((item) => item.character.id === 'ana')!
     expect(anaStats.games).toBe(4)
+    expect(anaStats.overallGames).toBe(4)
     expect(anaStats.wins).toBe(2)
     expect(anaStats.winRate).toBeCloseTo(0.5)
     expect(anaStats.totalPositions).toBe(6)
@@ -92,13 +93,21 @@ describe('métricas de personajes', () => {
     expect(ranking.map((item) => item.wins)).toEqual([2, 2, 0])
   })
 
-  it('desempata por más partidas jugadas', () => {
+  it('desempata por más partidas jugadas en total, no solo las del periodo', () => {
     const base = computeCharacterStats(data)
-    const a = { ...base[0], games: 2, wins: 2 }
-    const b = { ...base[1], games: 4, wins: 2 }
-    const c = { ...base[2], games: 3, wins: 1 }
+    // Ana tiene más partidas en el periodo, pero Luis lleva más partidas en total.
+    const a = { ...base[0], games: 10, overallGames: 3, wins: 2 }
+    const b = { ...base[1], games: 1, overallGames: 5, wins: 2 }
+    const c = { ...base[2], games: 3, overallGames: 5, wins: 1 }
     const ranking = getRanking([a, b, c])
     expect(ranking.map((item) => item.character.id)).toEqual(['luis', 'ana', 'sol'])
+  })
+
+  it('en un periodo parcial conserva las partidas totales para desempatar', () => {
+    const yearStats = computeCharacterStats(data, getPeriodRange('year', new Date(2026, 11, 27)))
+    const luisYear = yearStats.find((item) => item.character.id === 'luis')!
+    expect(luisYear.games).toBe(2)
+    expect(luisYear.overallGames).toBe(3)
   })
 
   it('nunca repite puestos: asigna 1º, 2º, 3º y 4º aunque haya empate', () => {
@@ -107,12 +116,12 @@ describe('métricas de personajes', () => {
       ...item,
       character: { ...item.character, id, name },
     })
-    const top = { ...withId(base[0], 'top', 'Top'), games: 4, wins: 3 }
-    const tiedA = { ...withId(base[0], 'tie-a', 'Ana'), games: 3, wins: 1 }
-    const tiedB = { ...withId(base[1], 'tie-b', 'Luis'), games: 3, wins: 1 }
-    const last = { ...withId(base[2], 'last', 'Sol'), games: 2, wins: 0 }
+    const top = { ...withId(base[0], 'top', 'Top'), games: 4, overallGames: 4, wins: 3 }
+    const tiedA = { ...withId(base[0], 'tie-a', 'Ana'), games: 3, overallGames: 3, wins: 1 }
+    const tiedB = { ...withId(base[1], 'tie-b', 'Luis'), games: 3, overallGames: 3, wins: 1 }
+    const last = { ...withId(base[2], 'last', 'Sol'), games: 2, overallGames: 2, wins: 0 }
     const ranked = withRankingPositions(getRanking([top, tiedA, tiedB, last]))
-    // Ana y Luis empatan en victorias y partidas; el orden alfabético los separa.
+    // Ana y Luis empatan en victorias y partidas totales; el orden alfabético los separa.
     expect(ranked.map((item) => item.row.character.id)).toEqual(['top', 'tie-a', 'tie-b', 'last'])
     expect(ranked.map((item) => item.rank)).toEqual([1, 2, 3, 4])
   })

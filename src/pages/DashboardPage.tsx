@@ -400,7 +400,7 @@ export function DashboardPage() {
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-fog">
               Del 1º al último con partidas {PERIOD_LABEL[period]}. Gana quien tenga más victorias; si empatan,
-              queda arriba quien lleve más partidas jugadas.
+              queda arriba quien lleve más partidas jugadas en total.
             </p>
           </div>
           <div
