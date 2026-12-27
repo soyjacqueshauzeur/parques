@@ -14,9 +14,24 @@ export const CHARACTER_PHOTOS: CharacterPhoto[] = [
     "path": "characters/alfredo.webp"
   },
   {
+    "file": "amparo.webp",
+    "name": "Amparo",
+    "path": "characters/amparo.webp"
+  },
+  {
     "file": "andres.webp",
     "name": "Andres",
     "path": "characters/andres.webp"
+  },
+  {
+    "file": "armando.webp",
+    "name": "Armando",
+    "path": "characters/armando.webp"
+  },
+  {
+    "file": "arturo.webp",
+    "name": "Arturo",
+    "path": "characters/arturo.webp"
   },
   {
     "file": "jennifer.webp",
@@ -34,8 +49,18 @@ export const CHARACTER_PHOTOS: CharacterPhoto[] = [
     "path": "characters/lizzete.webp"
   },
   {
+    "file": "mario.webp",
+    "name": "Mario",
+    "path": "characters/mario.webp"
+  },
+  {
     "file": "tita.webp",
     "name": "Tita",
     "path": "characters/tita.webp"
+  },
+  {
+    "file": "yako.webp",
+    "name": "Yako",
+    "path": "characters/yako.webp"
   }
 ]
