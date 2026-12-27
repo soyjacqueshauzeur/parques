@@ -70,12 +70,10 @@ Variables necesarias:
 
 En local, `http://localhost:5173` está permitido por Neon Auth. El proyecto está vinculado con `neon init` (`.neon` + `neon.ts`).
 
-> **CORS de Data API:** en producción está restringido a `https://soyjacqueshauzeur.github.io`. Para probar en local, habilita temporalmente tu origen y restáuralo al terminar:
+> **CORS de Data API:** están permitidos `https://soyjacqueshauzeur.github.io` y `http://localhost:5173` (lista separada por comas). Si usas otro puerto u origen, actualiza la lista y restaura la configuración al terminar:
 >
 > ```bash
-> neon data-api update --database neondb --server-cors-allowed-origins "http://localhost:5173"
-> # … pruebas locales …
-> neon data-api update --database neondb --server-cors-allowed-origins "https://soyjacqueshauzeur.github.io"
+> neon data-api update --database neondb --server-cors-allowed-origins "https://soyjacqueshauzeur.github.io,http://localhost:5173"
 > ```
 
 ### Scripts
