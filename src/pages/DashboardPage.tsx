@@ -25,6 +25,7 @@ import { StatCard } from '../components/ui/StatCard'
 import { ErrorState } from '../components/ui/States'
 import { useAppData } from '../hooks/useAppData'
 import { deleteGame } from '../lib/api'
+import { photoUrl } from '../lib/photos'
 import {
   buildHeatmap,
   buildMonthGrid,
@@ -309,7 +310,7 @@ export function DashboardPage() {
           <Link to={`/personajes/${leader.character.id}`} className="panel animate-rise overflow-hidden" style={{ animationDelay: '120ms' }}>
             <div className="relative aspect-square w-full overflow-hidden">
               <img
-                src={leader.character.photo_path ? `/${leader.character.photo_path}` : undefined}
+                src={photoUrl(leader.character.photo_path) ?? undefined}
                 alt={leader.character.name}
                 className="h-full w-full object-cover transition duration-500 hover:scale-105"
               />
