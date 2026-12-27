@@ -255,7 +255,7 @@ export function RankingPage() {
                           <span className="max-w-[13rem] truncate font-semibold text-cream">{row.character.name}</span>
                           {!row.character.is_active ? (
                             <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.6rem] font-semibold text-fog">
-                              Archivado
+                              Inactivo
                             </span>
                           ) : null}
                         </Link>

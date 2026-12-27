@@ -370,7 +370,7 @@ export function MesaPage() {
                 <EmptyState
                   icon={UsersRound}
                   title="No hay personajes activos"
-                  description="Crea un personaje o reactiva uno archivado para poder armar la mesa."
+                  description="Crea un personaje o activa uno inactivo para poder armar la mesa."
                   action={
                     <Link to="/personajes" className="btn btn-primary">
                       Ir a Personajes

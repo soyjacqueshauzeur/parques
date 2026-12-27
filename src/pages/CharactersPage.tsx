@@ -167,10 +167,8 @@ export function CharactersPage() {
                       character={character}
                       size="xl"
                       colorHex={character.is_active ? '#6c69ff' : '#4b5575'}
-                      className={cn(
-                        'h-full w-full rounded-none border-0 transition duration-500 group-hover:scale-[1.035]',
-                        !character.is_active && 'opacity-60 grayscale-[75%]',
-                      )}
+                      inactive={!character.is_active}
+                      className="h-full w-full rounded-none border-0 transition duration-500 group-hover:scale-[1.035]"
                     />
                   </Link>
 

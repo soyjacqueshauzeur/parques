@@ -152,7 +152,7 @@ export function CharacterDetailPage() {
               character={character}
               size="xl"
               colorHex={character.is_active ? '#6c69ff' : '#4b5575'}
-              className={cn(!character.is_active && 'opacity-80 grayscale-[25%]')}
+              inactive={!character.is_active}
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -162,10 +162,10 @@ export function CharacterDetailPage() {
                     'rounded-full border px-2.5 py-0.5 text-[0.62rem] font-bold tracking-wide uppercase',
                     character.is_active
                       ? 'border-parques-green/30 bg-parques-green/10 text-parques-green'
-                      : 'border-white/12 bg-white/[0.04] text-fog',
+                      : 'border-parques-red/30 bg-parques-red/10 text-parques-red',
                   )}
                 >
-                  {character.is_active ? 'Activo' : 'Archivado'}
+                  {character.is_active ? 'Activo' : 'Inactivo'}
                 </span>
               </div>
               <h1 className="display-title mt-2 text-4xl text-cream sm:text-5xl xl:text-[3.6rem]">

@@ -21,6 +21,8 @@ interface AvatarProps {
   className?: string
   /** Texto alternativo; por defecto vacío porque el nombre va al lado. */
   alt?: string
+  /** Si es true, aplica filtro grayscale a la imagen (para personajes inactivos). */
+  inactive?: boolean
 }
 
 function initialOf(name: string): string {
@@ -30,7 +32,7 @@ function initialOf(name: string): string {
   return first.toLocaleUpperCase('es')
 }
 
-export function Avatar({ character, size = 'md', colorHex, className, alt = '' }: AvatarProps) {
+export function Avatar({ character, size = 'md', colorHex, className, alt = '', inactive = false }: AvatarProps) {
   const src = photoUrl(character.photo_path)
   const [failed, setFailed] = useState(false)
 
@@ -58,7 +60,7 @@ export function Avatar({ character, size = 'md', colorHex, className, alt = '' }
           alt={alt}
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-cover"
+          className={cn('h-full w-full object-cover', inactive && 'grayscale-[75%] opacity-60')}
           onError={() => setFailed(true)}
         />
       ) : (

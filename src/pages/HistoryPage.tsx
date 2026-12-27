@@ -121,7 +121,7 @@ export function HistoryPage() {
                 {data.characters.map((character) => (
                   <option key={character.id} value={character.id}>
                     {character.name}
-                    {character.is_active ? '' : ' (archivado)'}
+                    {character.is_active ? '' : ' (inactivo)'}
                   </option>
                 ))}
               </select>
