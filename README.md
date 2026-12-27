@@ -14,7 +14,7 @@ La app quedó simplificada en tres secciones: **Así va la casa**, **Partida** e
 - **Login simple** con usuario familiar y contraseña. Las altas están deshabilitadas y solo el usuario autorizado puede leer o escribir datos (RLS por `auth.user_id()` + permisos para `authenticated`).
 - **Así va la casa (inicio):** estadísticas generales, tarjeta del líder con su foto, **tabla de posiciones del 1º al último** con selector **Día / Semana / Mes / Año**, mapa de calor estilo GitHub, calendario mensual y detalle del día seleccionado.
 - **Ranking:** gana quien tenga **más victorias** en el periodo elegido. Si hay empate, queda arriba quien lleve **más partidas jugadas en total** (todas las fechas, no solo el periodo) y, si persiste, orden alfabético. Los puestos siempre son únicos y consecutivos (1º, 2º, 3º…); la tabla muestra las partidas del periodo, victorias y % de victorias.
-- **Partida:** reúne la selección de jugadores y la gestión de personajes. Se muestran todos los personajes con sus estadísticas (partidas, victorias y %): primero los **activos** y abajo en gris los **inactivos**. Se eligen de 2 a 8 activos, se pulsa **Partida iniciada**, se selecciona al ganador y se finaliza; los puestos 2º en adelante se reparten al azar. Un personaje que no juega en 7 días pasa automáticamente a inactivo y puede reactivarse con un botón.
+- **Partida:** reúne la selección de jugadores y la gestión de personajes. Se muestran todos los personajes con sus estadísticas (partidas, victorias y %): primero los **activos** y abajo en gris los **inactivos**. Se eligen de 2 a 8 personajes, activos o inactivos, se pulsa **Partida iniciada**, se selecciona al ganador y se finaliza; los puestos 2º en adelante se reparten al azar. Un personaje inactivo seleccionado queda activo al iniciar la partida; si se selecciona y se quita antes de iniciar, sigue inactivo. Si la partida en curso se cancela, los personajes que se habían activado solo por esa partida vuelven a quedar inactivos. Un personaje que no juega en 7 días pasa automáticamente a inactivo.
 - **Agregar partida manual:** permite registrar una partida ya jugada en cualquier fecha eligiendo personajes y ganador. Se puede **editar** (fecha y puestos) o **eliminar** desde el detalle del día o el historial.
 - **Ficha del personaje:** partidas, victorias, % de victorias, evolución de victorias acumuladas, distribución de puestos y partidas recientes.
 - **Historial:** todas las partidas finalizadas con filtros por personaje y fechas, edición y eliminación.
@@ -50,7 +50,7 @@ Navegador (GitHub Pages, SPA estática)
 - Puestos únicos del 1 al N, sin empates (N = número de participantes). Solo el 1º se elige manualmente; del 2º al último se asignan al azar.
 - Los colores son internos y aleatorios (8 colores válidos, sin repetir por partida); no se muestran en la interfaz.
 - Solo se pueden editar fecha y puestos de una partida finalizada; para corregir los participantes hay que eliminarla y volver a registrarla.
-- Un personaje que no juega durante 7 días pasa a inactivo automáticamente. Los personajes inactivos aparecen al final, en gris, y pueden reactivarse desde **Partida**.
+- Un personaje que no juega durante 7 días pasa a inactivo automáticamente. Los personajes inactivos aparecen al final, en gris, pero se pueden seleccionar igual que los activos: al iniciar una partida con ellos quedan activos de nuevo. Si solo se seleccionan y se quitan antes de iniciar, siguen inactivos.
 
 ## Desarrollo local
 

@@ -26,7 +26,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader } from '../components/ui/PageHeader'
 import { ErrorState } from '../components/ui/States'
 import { useAppData } from '../hooks/useAppData'
-import { deleteGame, finishGame, startGame, updateCharacter } from '../lib/api'
+import { cancelGame, finishGame, startGame, updateCharacter } from '../lib/api'
 import { characterOrFallback } from '../lib/characters'
 import { cn } from '../lib/cn'
 import { PARQUES_COLORS } from '../lib/colors'
@@ -188,15 +188,12 @@ export function MesaPage() {
   const startMutation = useMutation({
     mutationFn: async () => {
       if (!playedOn) throw new Error('La fecha del juego es obligatoria.')
-      const activeSelected = selected.filter(
-        (item) => charactersById.get(item.characterId)?.is_active,
-      )
-      if (activeSelected.length < 2) throw new Error('Elige al menos dos personajes activos.')
+      if (selected.length < 2) throw new Error('Elige al menos dos personajes.')
       // Los colores se asignan al azar internamente; la app ya no los muestra.
       const colors = shuffle(PARQUES_COLORS.map((color) => color.key))
       return startGame(
         playedOn,
-        activeSelected.map((item, index) => ({
+        selected.map((item, index) => ({
           character_id: item.characterId,
           color: colors[index],
         })),
@@ -251,7 +248,7 @@ export function MesaPage() {
   const cancelMutation = useMutation({
     mutationFn: async () => {
       if (!inProgress) throw new Error('No hay una partida en curso.')
-      await deleteGame(inProgress.id)
+      await cancelGame(inProgress.id)
     },
     onSuccess: async () => {
       setCancelOpen(false)
@@ -305,8 +302,7 @@ export function MesaPage() {
 
   const toggleCharacter = (characterId: string) => {
     setStartError(null)
-    const character = charactersById.get(characterId)
-    if (!character?.is_active) return
+    if (!charactersById.has(characterId)) return
     if (selected.some((item) => item.characterId === characterId)) {
       setSelected((previous) => previous.filter((item) => item.characterId !== characterId))
       return
@@ -323,21 +319,19 @@ export function MesaPage() {
     setStartError(null)
   }
 
-  // Solo cuentan los seleccionados que siguen activos.
+  // Los inactivos también se pueden seleccionar; se activan al iniciar la partida.
   const selectedIds = selected
     .map((item) => item.characterId)
-    .filter((characterId) => charactersById.get(characterId)?.is_active)
+    .filter((characterId) => charactersById.has(characterId))
   const activeCount = data.characters.filter((character) => character.is_active).length
   const inactiveCount = data.characters.length - activeCount
+  const selectedInactiveCount = selectedIds.filter(
+    (characterId) => charactersById.get(characterId)?.is_active === false,
+  ).length
   const canStart = selectedIds.length >= 2 && selectedIds.length <= 8 && Boolean(playedOn)
 
   let setupHint = 'Elige entre 2 y 8 personajes para comenzar.'
-  if (activeCount < 2) {
-    setupHint =
-      activeCount === 0
-        ? 'Activa al menos 2 personajes inactivos para poder jugar.'
-        : 'Activa al menos 1 personaje inactivo para poder jugar.'
-  } else if (selectedIds.length === 1) {
+  if (selectedIds.length === 1) {
     setupHint = 'Elige al menos un personaje más.'
   } else if (selectedIds.length >= 2) {
     setupHint = `${selectedIds.length} personajes listos para jugar.`
@@ -365,7 +359,7 @@ export function MesaPage() {
             <PageHeader
               eyebrow="Partida"
               title="¿Quiénes juegan hoy?"
-              description="Elige de 2 a 8 personajes activos. Aquí están todos: primero los activos y abajo en gris los inactivos."
+              description="Elige de 2 a 8 personajes. Los inactivos están en gris y también se pueden seleccionar: al iniciar la partida quedan activos."
               actions={
                 <button type="button" className="btn btn-secondary" onClick={openNew}>
                   <UserPlus size={17} aria-hidden="true" />
@@ -421,7 +415,7 @@ export function MesaPage() {
                         Personajes
                       </h2>
                       <p className="mt-0.5 text-xs text-fog">
-                        Toca un personaje activo para sumarlo a la partida. Los inactivos están en gris; actívalos para que puedan jugar.
+                        Toca un personaje para sumarlo a la partida. Los inactivos están en gris y se activan al jugar.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-[0.68rem] font-semibold">
@@ -445,7 +439,7 @@ export function MesaPage() {
                       const winRate = formatPercent(stats?.winRate ?? 0)
                       const isInactive = !character.is_active
                       const isSelected = selectedIds.includes(character.id)
-                      const blocked = !isInactive && !isSelected && selectedIds.length >= 8
+                      const blocked = !isSelected && selectedIds.length >= 8
                       const isActivating =
                         activateMutation.isPending && activateMutation.variables?.id === character.id
 
@@ -455,13 +449,13 @@ export function MesaPage() {
                             type="button"
                             aria-pressed={isSelected}
                             aria-label={
-                              isInactive
-                                ? `${character.name}, inactivo. Actívalo para que pueda jugar.`
-                                : isSelected
-                                  ? `${character.name}, en mesa. Toca para quitar.`
+                              isSelected
+                                ? `${character.name}, en mesa. Toca para quitar.`
+                                : isInactive
+                                  ? `${character.name}, inactivo. Toca para agregar a la partida.`
                                   : `${character.name}, sin seleccionar. Toca para agregar a la partida.`
                             }
-                            disabled={isInactive || blocked}
+                            disabled={blocked}
                             onClick={() => toggleCharacter(character.id)}
                             className={cn(
                               'character-card animate-rise w-full disabled:opacity-100',
@@ -567,7 +561,7 @@ export function MesaPage() {
                             <Pencil size={14} aria-hidden="true" />
                           </button>
 
-                          {isInactive ? (
+                          {isInactive && !isSelected && !blocked ? (
                             <button
                               type="button"
                               className="absolute right-2.5 bottom-2.5 z-10 inline-flex h-7 items-center gap-1 rounded-lg border border-white/20 bg-white/[0.07] px-2.5 text-[0.68rem] font-semibold text-cream transition hover:bg-white/[0.13] disabled:opacity-50"
@@ -596,6 +590,12 @@ export function MesaPage() {
                       {startError ? (
                         <p role="alert" className="mt-1 text-xs font-medium text-parques-red">
                           {startError}
+                        </p>
+                      ) : selectedInactiveCount > 0 ? (
+                        <p className="mt-0.5 text-xs text-parques-yellow">
+                          {selectedInactiveCount === 1
+                            ? 'El personaje inactivo seleccionado se activará al iniciar la partida.'
+                            : 'Los personajes inactivos seleccionados se activarán al iniciar la partida.'}
                         </p>
                       ) : (
                         <p className="mt-0.5 text-xs text-fog">

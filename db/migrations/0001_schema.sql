@@ -29,6 +29,9 @@ create table if not exists public.games (
   status text not null default 'in_progress',
   started_at timestamptz not null default now(),
   finished_at timestamptz,
+  -- Personajes inactivos que se activaron al iniciar esta partida; si se cancela,
+  -- vuelven a quedar inactivos.
+  activated_character_ids uuid[] not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint games_status_valid check (status in ('in_progress', 'finished')),

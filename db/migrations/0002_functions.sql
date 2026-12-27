@@ -16,6 +16,7 @@ declare
   v_count integer;
   v_distinct_characters integer;
   v_distinct_colors integer;
+  v_activated_ids uuid[];
 begin
   if p_played_on is null then
     raise exception 'La fecha del juego es obligatoria.' using errcode = '22023';
@@ -70,10 +71,9 @@ begin
       select 1
       from public.characters as c
       where c.id::text = e ->> 'character_id'
-        and c.is_active = true
     )
   ) then
-    raise exception 'Uno de los personajes no existe o está archivado.' using errcode = '22023';
+    raise exception 'Uno de los personajes no existe.' using errcode = '22023';
   end if;
 
   if exists (select 1 from public.games where status = 'in_progress') then
@@ -81,8 +81,19 @@ begin
       using errcode = 'P0001';
   end if;
 
-  insert into public.games (played_on)
-  values (p_played_on)
+  -- Guardar qué personajes estaban inactivos antes de iniciar; el trigger de
+  -- game_players los activa al entrar en la partida. Si se cancela, se restauran.
+  select coalesce(array_agg(c.id), '{}')
+    into v_activated_ids
+  from public.characters as c
+  where c.is_active = false
+    and c.id in (
+      select (e ->> 'character_id')::uuid
+      from jsonb_array_elements(p_players) as e
+    );
+
+  insert into public.games (played_on, activated_character_ids)
+  values (p_played_on, v_activated_ids)
   returning id into v_game_id;
 
   insert into public.game_players (game_id, character_id, color)
@@ -186,6 +197,14 @@ begin
   update public.games
   set status = 'finished', finished_at = now()
   where id = p_game_id;
+
+  -- Los personajes que jugaron quedan activos y con la fecha de hoy.
+  update public.characters as c
+  set is_active = true,
+      last_played_at = now()
+  from public.game_players as gp
+  where gp.game_id = p_game_id
+    and gp.character_id = c.id;
 
   return p_game_id;
 
@@ -389,10 +408,9 @@ begin
       select 1
       from public.characters as c
       where c.id::text = e ->> 'character_id'
-        and c.is_active = true
     )
   ) then
-    raise exception 'Uno de los personajes no existe o está archivado.' using errcode = '22023';
+    raise exception 'Uno de los personajes no existe.' using errcode = '22023';
   end if;
 
   insert into public.games (played_on, status, finished_at)

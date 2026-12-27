@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const defaults = [
   'db/migrations/0001_schema.sql',
   'db/migrations/0002_functions.sql',
+  'db/migrations/0003_last_played.sql',
   'db/seed.sql',
 ]
 const files = process.argv.slice(2).length > 0 ? process.argv.slice(2) : defaults

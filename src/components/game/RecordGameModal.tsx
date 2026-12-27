@@ -32,13 +32,11 @@ function shuffle<T>(array: T[]): T[] {
 export function RecordGameModal({ open, defaultDate, onClose, onCreated }: RecordGameModalProps) {
   const queryClient = useQueryClient()
   const { data } = useAppData()
-  const activeCharacters = useMemo(
-    () => (data?.characters ?? []).filter((character) => character.is_active),
-    [data],
-  )
+  // Se muestran todos: los inactivos también se pueden elegir y se activan al guardar la partida.
+  const characters = useMemo(() => data?.characters ?? [], [data])
   const characterById = useMemo(
-    () => new Map(activeCharacters.map((character) => [character.id, character])),
-    [activeCharacters],
+    () => new Map(characters.map((character) => [character.id, character])),
+    [characters],
   )
 
   const [playedOn, setPlayedOn] = useState(defaultDate)
@@ -166,13 +164,13 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
               {selected.length}/{MAX_PLAYERS}
             </span>
           </div>
-          {activeCharacters.length === 0 ? (
+          {characters.length === 0 ? (
             <p className="panel-inset px-4 py-4 text-sm text-mist">
-              No hay personajes activos. Activa un personaje desde la sección Partida.
+              No hay personajes. Crea uno desde la sección Partida.
             </p>
           ) : (
             <PlayerPicker
-              characters={activeCharacters}
+              characters={characters}
               selected={selected}
               onToggle={toggleCharacter}
               max={MAX_PLAYERS}

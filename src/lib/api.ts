@@ -183,6 +183,13 @@ export async function deleteGame(gameId: string): Promise<void> {
   )
 }
 
+export async function cancelGame(gameId: string): Promise<void> {
+  await runVoid(
+    () => neon.rpc('cancel_game', { p_game_id: gameId }) as never,
+    'No se pudo cancelar la partida.',
+  )
+}
+
 export async function createCharacter(input: { name: string; photo_path: string | null }): Promise<Character> {
   return run<Character>(
     () =>
@@ -199,8 +206,12 @@ export async function updateCharacter(
   id: string,
   patch: Partial<Pick<Character, 'name' | 'photo_path' | 'is_active'>>,
 ): Promise<Character> {
-  const cleanPatch = { ...patch }
+  const cleanPatch: Partial<Pick<Character, 'name' | 'photo_path' | 'is_active' | 'last_played_at'>> =
+    { ...patch }
   if (typeof cleanPatch.name === 'string') cleanPatch.name = cleanPatch.name.trim()
+  // Al reactivar manualmente un personaje se renueva su fecha para que la
+  // regla de inactividad de 7 días no lo desactive de inmediato.
+  if (cleanPatch.is_active === true) cleanPatch.last_played_at = new Date().toISOString()
   return run<Character>(
     () =>
       neon.from('characters').update(cleanPatch).eq('id', id).select('*').single() as never,
