@@ -17,6 +17,9 @@ export const neon = createClient({
 
 export const AUTH_USERNAME = 'hauzuer'
 const AUTH_EMAIL = import.meta.env.VITE_AUTH_EMAIL || 'hauzuer@parques.local'
+// El usuario familiar pedido es "hauzuer"; aceptamos también "hauzeur"
+// (el apellido escrito de forma natural) para evitar el error de tipeo.
+const AUTH_USERNAME_ALIASES = new Set(['hauzuer', 'hauzeur'])
 
 /**
  * Neon Auth exige contraseñas de al menos 8 caracteres. La familia escribe
@@ -29,6 +32,6 @@ export function credentialsForLogin(
   username: string,
   password: string,
 ): { email: string; password: string } | null {
-  if (username.trim().toLowerCase() !== AUTH_USERNAME) return null
+  if (!AUTH_USERNAME_ALIASES.has(username.trim().toLowerCase())) return null
   return { email: AUTH_EMAIL, password: `${password}${INTERNAL_PASSWORD_SUFFIX}` }
 }
