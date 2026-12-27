@@ -53,8 +53,13 @@ BEGIN
   UPDATE public.characters
   SET is_active = false
   WHERE is_active = true
-    AND last_played_at IS NOT NULL
-    AND last_played_at < NOW() - INTERVAL '7 days';
+    AND (
+      -- Personajes que jugaron hace más de 7 días
+      (last_played_at IS NOT NULL AND last_played_at < NOW() - INTERVAL '7 days')
+      OR
+      -- Personajes que nunca han jugado y fueron creados hace más de 7 días
+      (last_played_at IS NULL AND created_at < NOW() - INTERVAL '7 days')
+    );
 END;
 $$;
 

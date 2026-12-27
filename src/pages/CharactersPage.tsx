@@ -49,7 +49,7 @@ export function CharactersPage() {
       updateCharacter(character.id, { is_active: !character.is_active }),
     onSuccess: async (updated) => {
       await queryClient.invalidateQueries({ queryKey: APP_DATA_KEY })
-      toast.success(updated.is_active ? 'Personaje reactivado.' : 'Personaje archivado. Su historial se conserva.')
+      toast.success(updated.is_active ? 'Personaje activado.' : 'Personaje inactivo. Su historial se conserva.')
     },
     onError: (mutationError) => {
       toast.error(mutationError instanceof Error ? mutationError.message : 'No se pudo actualizar el personaje.')
@@ -117,8 +117,8 @@ export function CharactersPage() {
         <span className="rounded-full border border-parques-green/25 bg-parques-green/10 px-3 py-1.5 text-parques-green">
           {activeCount} {pluralize(activeCount, 'activo', 'activos')}
         </span>
-        <span className="rounded-full border border-white/10 bg-white/[0.035] px-3 py-1.5 text-mist">
-          {archivedCount} {pluralize(archivedCount, 'archivado', 'archivados')}
+        <span className="rounded-full border border-parques-red/25 bg-parques-red/10 px-3 py-1.5 text-parques-red">
+          {archivedCount} {pluralize(archivedCount, 'inactivo', 'inactivos')}
         </span>
         <span className="rounded-full border border-white/10 bg-white/[0.035] px-3 py-1.5 text-mist">
           {withPhoto} con foto · {data.characters.length - withPhoto} con avatar
@@ -169,7 +169,7 @@ export function CharactersPage() {
                       colorHex={character.is_active ? '#6c69ff' : '#4b5575'}
                       className={cn(
                         'h-full w-full rounded-none border-0 transition duration-500 group-hover:scale-[1.035]',
-                        !character.is_active && 'opacity-75 grayscale-[35%]',
+                        !character.is_active && 'opacity-60 grayscale-[75%]',
                       )}
                     />
                   </Link>
@@ -185,10 +185,10 @@ export function CharactersPage() {
                         'rounded-full border px-2.5 py-1 text-[0.62rem] font-bold tracking-wide uppercase backdrop-blur-md',
                         character.is_active
                           ? 'border-parques-green/35 bg-night-950/65 text-parques-green'
-                          : 'border-white/15 bg-night-950/65 text-mist',
+                          : 'border-parques-red/35 bg-night-950/65 text-parques-red',
                       )}
                     >
-                      {character.is_active ? 'Activo' : 'Archivado'}
+                      {character.is_active ? 'Activo' : 'Inactivo'}
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-night-950/60 px-2.5 py-1 text-[0.62rem] font-semibold text-cream/85 backdrop-blur-md">
                       {character.photo_path ? (
@@ -269,23 +269,23 @@ export function CharactersPage() {
                         onClick={() => archiveMutation.mutate(character)}
                         disabled={isArchiving}
                         aria-label={
-                          character.is_active ? `Archivar ${character.name}` : `Reactivar ${character.name}`
+                          character.is_active ? `Desactivar ${character.name}` : `Activar ${character.name}`
                         }
                         title={
                           character.is_active
-                            ? 'Archivar: no aparece en la mesa, conserva su historial'
-                            : 'Reactivar para jugar'
+                            ? 'Desactivar: no aparece en la mesa, conserva su historial'
+                            : 'Activar para jugar'
                         }
                       >
                         {character.is_active ? (
                           <>
                             <Archive size={14} aria-hidden="true" />
-                            Archivar
+                            Desactivar
                           </>
                         ) : (
                           <>
                             <ArchiveRestore size={14} aria-hidden="true" />
-                            Reactivar
+                            Activar
                           </>
                         )}
                       </button>
@@ -311,7 +311,7 @@ export function CharactersPage() {
         title="¿Eliminar este personaje?"
         message={
           deletingCharacter
-            ? `Se borrará la ficha de ${deletingCharacter.name}. Solo es posible porque todavía no tiene partidas registradas; si ya jugó, archívalo para conservar su historial.`
+            ? `Se borrará la ficha de ${deletingCharacter.name}. Solo es posible porque todavía no tiene partidas registradas; si ya jugó, desactívalo para conservar su historial.`
             : ''
         }
         confirmLabel="Eliminar personaje"
