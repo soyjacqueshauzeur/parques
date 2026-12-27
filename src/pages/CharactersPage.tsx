@@ -140,7 +140,7 @@ export function CharactersPage() {
           />
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {data.characters.map((character, index) => {
             const stats = statsById.get(character.id)
             const games = stats?.games ?? 0
@@ -151,133 +151,145 @@ export function CharactersPage() {
               <article
                 key={character.id}
                 className={cn(
-                  'panel-soft animate-rise flex flex-col p-4 transition hover:border-white/[0.16]',
+                  'panel-soft animate-rise group flex flex-col overflow-hidden transition duration-300 hover:-translate-y-0.5 hover:border-white/[0.2]',
                   !character.is_active && 'bg-night-950/35',
                 )}
                 style={{ animationDelay: `${Math.min(index * 45, 360)}ms` }}
               >
-                <div className="flex items-start gap-3">
+                {/* Foto grande del personaje */}
+                <div className="relative aspect-square w-full overflow-hidden bg-night-950/60">
                   <Link
                     to={`/personajes/${character.id}`}
-                    className="shrink-0 rounded-[1.2rem] transition hover:brightness-110"
+                    className="block h-full w-full"
                     aria-label={`Ver ficha de ${character.name}`}
                   >
                     <Avatar
                       character={character}
-                      size="md"
+                      size="xl"
                       colorHex={character.is_active ? '#6c69ff' : '#4b5575'}
-                      className={cn(!character.is_active && 'opacity-80 grayscale-[25%]')}
+                      className={cn(
+                        'h-full w-full rounded-none border-0 transition duration-500 group-hover:scale-[1.035]',
+                        !character.is_active && 'opacity-75 grayscale-[35%]',
+                      )}
                     />
                   </Link>
 
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      to={`/personajes/${character.id}`}
-                      className="font-display block truncate text-lg leading-tight font-semibold tracking-tight text-cream transition hover:text-white"
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/20 to-night-950/10"
+                  />
+
+                  <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap gap-1.5">
+                    <span
+                      className={cn(
+                        'rounded-full border px-2.5 py-1 text-[0.62rem] font-bold tracking-wide uppercase backdrop-blur-md',
+                        character.is_active
+                          ? 'border-parques-green/35 bg-night-950/65 text-parques-green'
+                          : 'border-white/15 bg-night-950/65 text-mist',
+                      )}
                     >
-                      {character.name}
-                    </Link>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      <span
-                        className={cn(
-                          'rounded-full border px-2 py-0.5 text-[0.6rem] font-bold tracking-wide uppercase',
-                          character.is_active
-                            ? 'border-parques-green/25 bg-parques-green/10 text-parques-green'
-                            : 'border-white/10 bg-white/[0.04] text-fog',
-                        )}
-                      >
-                        {character.is_active ? 'Activo' : 'Archivado'}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.03] px-2 py-0.5 text-[0.6rem] font-semibold text-fog">
-                        {character.photo_path ? (
-                          'Con foto'
-                        ) : (
-                          <>
-                            <ImageOff size={10} aria-hidden="true" /> Avatar
-                          </>
-                        )}
-                      </span>
-                    </div>
+                      {character.is_active ? 'Activo' : 'Archivado'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-night-950/60 px-2.5 py-1 text-[0.62rem] font-semibold text-cream/85 backdrop-blur-md">
+                      {character.photo_path ? (
+                        'Con foto'
+                      ) : (
+                        <>
+                          <ImageOff size={11} aria-hidden="true" /> Avatar
+                        </>
+                      )}
+                    </span>
                   </div>
 
                   <button
                     type="button"
-                    className="icon-button h-8 w-8 rounded-[0.7rem]"
+                    className="icon-button absolute top-3 right-3 h-9 w-9 border-white/20 bg-night-950/65 text-cream backdrop-blur-md hover:bg-night-950/85"
                     onClick={() => openEdit(character)}
                     aria-label={`Editar ${character.name}`}
                     title="Editar nombre, foto o estado"
                   >
-                    <Pencil size={14} aria-hidden="true" />
+                    <Pencil size={15} aria-hidden="true" />
                   </button>
+
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4">
+                    <h2 className="font-display truncate text-[1.65rem] leading-none font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+                      {character.name}
+                    </h2>
+                  </div>
                 </div>
 
-                <dl className="mt-4 grid grid-cols-3 gap-1.5 text-center">
-                  <div className="rounded-xl border border-white/[0.055] bg-white/[0.025] px-1 py-2">
-                    <dd className="font-display tabular text-lg leading-none font-bold text-cream">{games}</dd>
-                    <dt className="mt-1 text-[0.6rem] font-semibold text-fog">
-                      {pluralize(games, 'Partida', 'Partidas')}
-                    </dt>
-                  </div>
-                  <div className="rounded-xl border border-white/[0.055] bg-white/[0.025] px-1 py-2">
-                    <dd className="font-display tabular text-lg leading-none font-bold text-cream">
-                      {stats?.totalPositions ?? 0}
-                    </dd>
-                    <dt className="mt-1 text-[0.6rem] font-semibold text-fog">Suma</dt>
-                  </div>
-                  <div className="rounded-xl border border-white/[0.055] bg-white/[0.025] px-1 py-2">
-                    <dd className="font-display tabular text-lg leading-none font-bold text-cream">
-                      {stats?.wins ?? 0}
-                    </dd>
-                    <dt className="mt-1 text-[0.6rem] font-semibold text-fog">
-                      {pluralize(stats?.wins ?? 0, 'Victoria', 'Victorias')}
-                    </dt>
-                  </div>
-                </dl>
+                {/* Estadísticas y acciones */}
+                <div className="flex flex-1 flex-col p-4">
+                  <dl className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] px-2 py-2.5">
+                      <dd className="font-display tabular text-xl leading-none font-bold text-cream">{games}</dd>
+                      <dt className="mt-1.5 text-[0.62rem] font-semibold tracking-wide text-fog uppercase">
+                        {pluralize(games, 'Partida', 'Partidas')}
+                      </dt>
+                    </div>
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] px-2 py-2.5">
+                      <dd className="font-display tabular text-xl leading-none font-bold text-cream">
+                        {stats?.totalPositions ?? 0}
+                      </dd>
+                      <dt className="mt-1.5 text-[0.62rem] font-semibold tracking-wide text-fog uppercase">Suma</dt>
+                    </div>
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] px-2 py-2.5">
+                      <dd className="font-display tabular text-xl leading-none font-bold text-cream">
+                        {stats?.wins ?? 0}
+                      </dd>
+                      <dt className="mt-1.5 text-[0.62rem] font-semibold tracking-wide text-fog uppercase">
+                        {pluralize(stats?.wins ?? 0, 'Victoria', 'Victorias')}
+                      </dt>
+                    </div>
+                  </dl>
 
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
-                  <Link
-                    to={`/personajes/${character.id}`}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-300 transition hover:text-brand-200"
-                  >
-                    Ver ficha
-                    <ArrowRight size={13} aria-hidden="true" />
-                  </Link>
-                  <div className="flex items-center gap-1.5">
-                    {!hasHistory ? (
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3.5">
+                    <Link
+                      to={`/personajes/${character.id}`}
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-300 transition hover:text-brand-200"
+                    >
+                      Ver ficha
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                    <div className="flex items-center gap-1.5">
+                      {!hasHistory ? (
+                        <button
+                          type="button"
+                          className="icon-button h-8 w-8 rounded-[0.7rem] hover:border-parques-red/40 hover:bg-parques-red/10 hover:text-parques-red"
+                          onClick={() => setDeletingCharacter(character)}
+                          aria-label={`Eliminar ${character.name}`}
+                          title="Eliminar personaje (sin partidas)"
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      ) : null}
                       <button
                         type="button"
-                        className="icon-button h-8 w-8 rounded-[0.7rem] hover:border-parques-red/40 hover:bg-parques-red/10 hover:text-parques-red"
-                        onClick={() => setDeletingCharacter(character)}
-                        aria-label={`Eliminar ${character.name}`}
-                        title="Eliminar personaje (sin partidas)"
+                        className="btn btn-ghost btn-sm px-2.5 text-[0.72rem]"
+                        onClick={() => archiveMutation.mutate(character)}
+                        disabled={isArchiving}
+                        aria-label={
+                          character.is_active ? `Archivar ${character.name}` : `Reactivar ${character.name}`
+                        }
+                        title={
+                          character.is_active
+                            ? 'Archivar: no aparece en la mesa, conserva su historial'
+                            : 'Reactivar para jugar'
+                        }
                       >
-                        <Trash2 size={14} aria-hidden="true" />
+                        {character.is_active ? (
+                          <>
+                            <Archive size={14} aria-hidden="true" />
+                            Archivar
+                          </>
+                        ) : (
+                          <>
+                            <ArchiveRestore size={14} aria-hidden="true" />
+                            Reactivar
+                          </>
+                        )}
                       </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm px-2.5 text-[0.7rem]"
-                      onClick={() => archiveMutation.mutate(character)}
-                      disabled={isArchiving}
-                      aria-label={character.is_active ? `Archivar ${character.name}` : `Reactivar ${character.name}`}
-                      title={
-                        character.is_active
-                          ? 'Archivar: no aparece en la mesa, conserva su historial'
-                          : 'Reactivar para jugar'
-                      }
-                    >
-                      {character.is_active ? (
-                        <>
-                          <Archive size={14} aria-hidden="true" />
-                          Archivar
-                        </>
-                      ) : (
-                        <>
-                          <ArchiveRestore size={14} aria-hidden="true" />
-                          Reactivar
-                        </>
-                      )}
-                    </button>
+                    </div>
                   </div>
                 </div>
               </article>
