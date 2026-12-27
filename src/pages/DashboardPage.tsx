@@ -227,7 +227,7 @@ export function DashboardPage() {
     [data, period, now],
   )
   const leader = periodRanking[0]
-  const chasers = withRankingPositions(periodRanking).slice(1)
+  const rankedRows = withRankingPositions(periodRanking)
   const activeCharacters = (data?.characters ?? []).filter((character) => character.is_active).length
   const totalDays = Object.keys(countsByDay).length
 
@@ -392,11 +392,11 @@ export function DashboardPage() {
           <div>
             <p className="eyebrow">Ranking</p>
             <h2 id="home-ranking-title" className="font-display mt-1 text-xl font-semibold tracking-tight text-cream">
-              Detrás del líder
+              Tabla de posiciones
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-fog">
-              Quienes siguen al líder {PERIOD_LABEL[period]}; si empatan en partidas y victorias comparten puesto.
-              Gana quien tenga más victorias.
+              Del 1º al último con partidas {PERIOD_LABEL[period]}; si empatan en partidas y victorias comparten
+              puesto. Gana quien tenga más victorias.
             </p>
           </div>
           <div
@@ -423,11 +423,9 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {chasers.length === 0 ? (
+        {rankedRows.length === 0 ? (
           <div className="px-4 py-7 text-center text-sm text-mist sm:px-5">
-            {periodRanking.length === 0
-              ? `No hay partidas finalizadas ${PERIOD_LABEL[period]}. Elige otro periodo para ver el ranking.`
-              : `Solo hay un personaje con partidas ${PERIOD_LABEL[period]}: ${leader?.character.name}.`}
+            No hay partidas finalizadas {PERIOD_LABEL[period]}. Elige otro periodo para ver el ranking.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -462,10 +460,13 @@ export function DashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {chasers.map(({ row, rank, tied }) => (
+                {rankedRows.map(({ row, rank, tied }) => (
                   <tr
                     key={row.character.id}
-                    className="border-t border-white/[0.055] transition hover:bg-white/[0.035]"
+                    className={cn(
+                      'border-t border-white/[0.055] transition hover:bg-white/[0.035]',
+                      rank === 1 && 'bg-parques-yellow/[0.035]',
+                    )}
                   >
                     <td className="py-2.5 pr-1 pl-3 align-middle sm:pr-3 sm:pl-5">
                       <span className="inline-flex items-center gap-1">
