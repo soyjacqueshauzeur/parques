@@ -87,9 +87,23 @@ async function runVoid(operation: () => Promise<ApiResult<unknown>>, fallback: s
 }
 
 export async function fetchAppData(): Promise<AppData> {
+  // Marcar como inactivos los personajes que no juegan en 7 días
+  await runVoid(
+    () => neon.rpc('deactivate_stale_characters') as never,
+    'No se pudieron actualizar los personajes inactivos.',
+  ).catch(() => {
+    // Silenciar errores si la función no existe aún
+  })
+
   const [characters, games, gamePlayers] = await Promise.all([
     run<Character[]>(
-      () => neon.from('characters').select('*').order('created_at', { ascending: true }) as never,
+      () =>
+        neon
+          .from('characters')
+          .select('*')
+          .order('is_active', { ascending: false })
+          .order('last_played_at', { ascending: false, nullsFirst: false })
+          .order('created_at', { ascending: true }) as never,
       'No se pudieron cargar los personajes.',
     ),
     run<Game[]>(

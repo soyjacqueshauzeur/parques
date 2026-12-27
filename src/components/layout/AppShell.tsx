@@ -29,7 +29,7 @@ interface NavEntry {
 
 const NAV_ENTRIES: NavEntry[] = [
   { to: '/', label: 'Inicio', shortLabel: 'Inicio', icon: LayoutDashboard, end: true },
-  { to: '/mesa', label: 'Mesa de juego', shortLabel: 'Mesa', icon: CirclePlay },
+  { to: '/mesa', label: 'Partida', shortLabel: 'Partida', icon: CirclePlay },
   { to: '/ranking', label: 'Ranking', shortLabel: 'Ranking', icon: Trophy },
   { to: '/historial', label: 'Historial', shortLabel: 'Historial', icon: History },
   { to: '/personajes', label: 'Personajes', shortLabel: 'Personajes', icon: UsersRound },

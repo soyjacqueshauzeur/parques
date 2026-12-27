@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CirclePlay,
   Flag,
+  ListOrdered,
   LoaderCircle,
   Sparkles,
   Trash2,
@@ -322,8 +323,8 @@ export function MesaPage() {
           game={inProgress}
           charactersById={charactersById}
           ranking={ranking}
-          order={order}
-          onOrderChange={setOrder}
+          winnerId={winnerId}
+          onWinnerChange={setWinnerId}
           onFinish={() => {
             setFinishError(null)
             setConfirmFinishOpen(true)
@@ -506,8 +507,8 @@ function InProgressView({
   game,
   charactersById,
   ranking,
-  order,
-  onOrderChange,
+  winnerId,
+  onWinnerChange,
   onFinish,
   onCancel,
   finishError,
@@ -515,19 +516,18 @@ function InProgressView({
   game: GameWithPlayers
   charactersById: Map<string, Character>
   ranking: CharacterStats[]
-  order: string[]
-  onOrderChange: (order: string[]) => void
+  winnerId: string | null
+  onWinnerChange: (winnerId: string) => void
   onFinish: () => void
   onCancel: () => void
   finishError: string | null
 }) {
-  const players: AssignablePlayer[] = game.players.map((player) => ({
+  const players: Array<{ id: string; character: Character; color: ColorKey }> = game.players.map((player) => ({
     id: player.id,
     character: characterOrFallback(player.character_id, charactersById),
     color: player.color,
   }))
-  const validOrder = order.filter((id) => players.some((player) => player.id === id))
-  const allAssigned = validOrder.length === players.length && players.length > 0
+  const allAssigned = Boolean(winnerId) && players.some((player) => player.id === winnerId)
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
@@ -545,7 +545,7 @@ function InProgressView({
               <Flag size={18} aria-hidden="true" />
             </span>
             <div>
-              <p className="font-display text-sm font-semibold text-cream">Marquen el orden de llegada</p>
+              <p className="font-display text-sm font-semibold text-cream">Selecciona al ganador</p>
               <p className="mt-0.5 text-xs text-fog">
                 La partida queda guardada como en curso: si cierras sesión, la retomas aquí mismo.
               </p>
@@ -562,7 +562,33 @@ function InProgressView({
         </div>
 
         <div className="panel p-4 sm:p-5">
-          <PositionAssigner players={players} order={validOrder} onOrderChange={onOrderChange} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {players.map((player) => {
+              const info = getColor(player.color)
+              const isWinner = winnerId === player.id
+              return (
+                <button
+                  key={player.id}
+                  type="button"
+                  onClick={() => onWinnerChange(player.id)}
+                  className={cn(
+                    'flex flex-col items-center rounded-2xl border px-3 pt-4 pb-3 text-center transition',
+                    isWinner
+                      ? 'border-parques-yellow/50 bg-parques-yellow/10'
+                      : 'border-white/[0.09] bg-night-950/45 hover:border-brand-400/55 hover:bg-white/[0.055]',
+                  )}
+                >
+                  <Avatar character={player.character} size="md" colorHex={info.hex} />
+                  <p className="font-display mt-2 w-full truncate text-sm font-semibold text-cream">
+                    {player.character.name}
+                  </p>
+                  {isWinner && (
+                    <Trophy size={16} className="mt-1 text-parques-yellow" aria-hidden="true" />
+                  )}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         <div className="sticky bottom-[calc(4.85rem+env(safe-area-inset-bottom))] z-20 mt-6 lg:bottom-4">
@@ -570,15 +596,15 @@ function InProgressView({
             <div className="min-w-0">
               <p className="font-display text-sm font-semibold text-cream">
                 {allAssigned
-                  ? 'Orden completo. Todo listo para guardar.'
-                  : `Faltan ${players.length - validOrder.length} ${players.length - validOrder.length === 1 ? 'puesto' : 'puestos'} por asignar.`}
+                  ? 'Ganador seleccionado. Todo listo para guardar.'
+                  : 'Selecciona quién ganó la partida.'}
               </p>
               {finishError ? (
                 <p role="alert" className="mt-1 text-xs font-medium text-parques-red">
                   {finishError}
                 </p>
               ) : (
-                <p className="mt-0.5 text-xs text-fog">Toca a cada personaje en el orden en que llegó a la meta.</p>
+                <p className="mt-0.5 text-xs text-fog">Los puestos 2º en adelante se asignan aleatoriamente.</p>
               )}
             </div>
             <button

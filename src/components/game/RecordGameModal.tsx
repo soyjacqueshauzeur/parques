@@ -7,11 +7,10 @@ import { cn } from '../../lib/cn'
 import { getColor } from '../../lib/colors'
 import { useAppData } from '../../hooks/useAppData'
 import { recordFinishedGame } from '../../lib/api'
-import { firstAvailableColor } from '../../lib/colors'
+import { PARQUES_COLORS, firstAvailableColor } from '../../lib/colors'
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../lib/metrics'
 import { APP_DATA_KEY } from '../../lib/queryClient'
 import type { ColorKey, SelectedPlayer } from '../../lib/types'
-import { ColorAssignments } from './ColorAssignments'
 import { PlayerPicker } from './PlayerPicker'
 import { Modal } from '../ui/Modal'
 
@@ -68,12 +67,6 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
     setSelected((previous) => [...previous, { characterId, color }])
   }
 
-  const changeColor = (characterId: string, color: ColorKey) => {
-    setSelected((previous) =>
-      previous.map((item) => (item.characterId === characterId ? { ...item, color } : item)),
-    )
-  }
-
   const colorsValid = new Set(selected.map((item) => item.color)).size === selected.length
   const countValid = selected.length >= MIN_PLAYERS && selected.length <= MAX_PLAYERS
   const winnerValid = Boolean(winnerId) && selected.some((item) => item.characterId === winnerId)
@@ -95,13 +88,20 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
       if (!colorsValid) throw new Error('Cada personaje debe tener un color distinto.')
       if (!winnerValid) throw new Error('Selecciona quién ganó la partida.')
 
+      // Asignar colores aleatorios
+      const shuffledColors = shuffle([...PARQUES_COLORS])
+      const colorAssignment = new Map<string, ColorKey>()
+      selected.forEach((item, idx) => {
+        colorAssignment.set(item.characterId, shuffledColors[idx].key)
+      })
+
       // Asignar puesto 1 al ganador, 2-N aleatorios al resto
       const nonWinners = shuffle(selected.filter((item) => item.characterId !== winnerId))
       const players = [
-        { character_id: winnerId!, color: selected.find((item) => item.characterId === winnerId)!.color, position: 1 },
+        { character_id: winnerId!, color: colorAssignment.get(winnerId!)!, position: 1 },
         ...nonWinners.map((item, idx) => ({
           character_id: item.characterId,
-          color: item.color,
+          color: colorAssignment.get(item.characterId)!,
           position: idx + 2,
         })),
       ]
@@ -188,47 +188,35 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
         </section>
 
         {selected.length > 0 && (
-          <>
-            <section>
-              <h3 className="font-display mb-2.5 text-base font-semibold text-cream">Colores</h3>
-              <ColorAssignments
-                selected={selected}
-                characters={activeCharacters}
-                onChange={changeColor}
-                compact
-              />
-            </section>
-
-            <section>
-              <h3 className="font-display mb-2.5 text-base font-semibold text-cream">Ganador</h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {selected.map((item) => {
-                  const character = characterById.get(item.characterId)
-                  if (!character) return null
-                  const isWinner = winnerId === item.characterId
-                  return (
-                    <button
-                      key={item.characterId}
-                      type="button"
-                      onClick={() => setWinnerId(item.characterId)}
-                      className={cn(
-                        'flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition',
-                        isWinner
-                          ? 'border-parques-yellow/50 bg-parques-yellow/15'
-                          : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20',
-                      )}
-                    >
-                      <Avatar character={character} size="xs" colorHex={getColor(item.color).hex} />
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-cream">
-                        {character.name}
-                      </span>
-                      {isWinner && <Trophy size={16} className="shrink-0 text-parques-yellow" aria-hidden="true" />}
-                    </button>
-                  )
-                })}
-              </div>
-            </section>
-          </>
+          <section>
+            <h3 className="font-display mb-2.5 text-base font-semibold text-cream">Ganador</h3>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {selected.map((item) => {
+                const character = characterById.get(item.characterId)
+                if (!character) return null
+                const isWinner = winnerId === item.characterId
+                return (
+                  <button
+                    key={item.characterId}
+                    type="button"
+                    onClick={() => setWinnerId(item.characterId)}
+                    className={cn(
+                      'flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition',
+                      isWinner
+                        ? 'border-parques-yellow/50 bg-parques-yellow/15'
+                        : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20',
+                    )}
+                  >
+                    <Avatar character={character} size="xs" colorHex={getColor(item.color).hex} />
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-cream">
+                      {character.name}
+                    </span>
+                    {isWinner && <Trophy size={16} className="shrink-0 text-parques-yellow" aria-hidden="true" />}
+                  </button>
+                )
+              })}
+            </div>
+          </section>
         )}
 
         <div

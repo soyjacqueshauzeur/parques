@@ -140,7 +140,7 @@ export function CharactersPage() {
           />
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {data.characters.map((character, index) => {
             const stats = statsById.get(character.id)
             const games = stats?.games ?? 0
@@ -157,7 +157,7 @@ export function CharactersPage() {
                 style={{ animationDelay: `${Math.min(index * 45, 360)}ms` }}
               >
                 {/* Foto grande del personaje */}
-                <div className="relative aspect-square w-full overflow-hidden bg-night-950/60">
+                <div className="relative aspect-[4/5] w-full overflow-hidden bg-night-950/60 sm:aspect-square">
                   <Link
                     to={`/personajes/${character.id}`}
                     className="block h-full w-full"
@@ -219,25 +219,25 @@ export function CharactersPage() {
                 </div>
 
                 {/* Estadísticas y acciones */}
-                <div className="flex flex-1 flex-col p-4">
-                  <dl className="grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] px-2 py-2.5">
-                      <dd className="font-display tabular text-xl leading-none font-bold text-cream">{games}</dd>
-                      <dt className="mt-1.5 text-[0.62rem] font-semibold tracking-wide text-fog uppercase">
+                <div className="flex flex-1 flex-col p-3 sm:p-4">
+                  <dl className="flex items-center justify-around gap-1 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-2 py-2.5 sm:grid sm:grid-cols-3 sm:gap-2 sm:text-center">
+                    <div className="flex flex-col items-center sm:block">
+                      <dd className="font-display tabular text-lg leading-none font-bold text-cream sm:text-xl">{games}</dd>
+                      <dt className="mt-1 text-[0.55rem] font-semibold tracking-wide text-fog uppercase sm:text-[0.62rem]">
                         {pluralize(games, 'Partida', 'Partidas')}
                       </dt>
                     </div>
-                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] px-2 py-2.5">
-                      <dd className="font-display tabular text-xl leading-none font-bold text-cream">
+                    <div className="flex flex-col items-center sm:block">
+                      <dd className="font-display tabular text-lg leading-none font-bold text-cream sm:text-xl">
                         {stats?.totalPositions ?? 0}
                       </dd>
-                      <dt className="mt-1.5 text-[0.62rem] font-semibold tracking-wide text-fog uppercase">Suma</dt>
+                      <dt className="mt-1 text-[0.55rem] font-semibold tracking-wide text-fog uppercase sm:text-[0.62rem]">Suma</dt>
                     </div>
-                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] px-2 py-2.5">
-                      <dd className="font-display tabular text-xl leading-none font-bold text-cream">
+                    <div className="flex flex-col items-center sm:block">
+                      <dd className="font-display tabular text-lg leading-none font-bold text-cream sm:text-xl">
                         {stats?.wins ?? 0}
                       </dd>
-                      <dt className="mt-1.5 text-[0.62rem] font-semibold tracking-wide text-fog uppercase">
+                      <dt className="mt-1 text-[0.55rem] font-semibold tracking-wide text-fog uppercase sm:text-[0.62rem]">
                         {pluralize(stats?.wins ?? 0, 'Victoria', 'Victorias')}
                       </dt>
                     </div>

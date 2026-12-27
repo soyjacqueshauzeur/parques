@@ -307,28 +307,38 @@ export function DashboardPage() {
           delay={60}
         />
         {leader ? (
-          <Link to={`/personajes/${leader.character.id}`} className="panel animate-rise overflow-hidden" style={{ animationDelay: '120ms' }}>
-            <div className="relative aspect-square w-full overflow-hidden">
-              <img
-                src={photoUrl(leader.character.photo_path) ?? undefined}
-                alt={leader.character.name}
-                className="h-full w-full object-cover transition duration-500 hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/60 to-transparent" />
-              <div className="absolute top-2 left-2">
-                <span className="inline-flex items-center gap-1 rounded-full border border-parques-yellow/30 bg-night-950/70 px-2 py-0.5 text-[0.6rem] font-bold text-parques-yellow backdrop-blur-md">
-                  <Trophy size={10} aria-hidden="true" />
-                  LÍDER
-                </span>
-              </div>
-              <div className="absolute inset-x-0 bottom-0 p-3">
-                <p className="font-display truncate text-lg leading-none font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                  {leader.character.name}
-                </p>
-                <p className="mt-1 text-[0.65rem] font-semibold text-cream/80">
-                  {leader.wins} {pluralize(leader.wins, 'victoria', 'victorias')} · {formatPercent(leader.winRate)}
-                </p>
-              </div>
+          <Link
+            to={`/personajes/${leader.character.id}`}
+            className="panel animate-rise relative overflow-hidden"
+            style={{ animationDelay: '120ms' }}
+          >
+            {leader.character.photo_path ? (
+              <>
+                <img
+                  src={photoUrl(leader.character.photo_path) ?? undefined}
+                  alt={leader.character.name}
+                  className="absolute inset-0 h-full w-full object-cover transition duration-500 hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/70 to-night-950/20" />
+              </>
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-br from-brand-500/20 to-night-950" />
+            )}
+
+            <div className="absolute top-3 left-3">
+              <span className="inline-flex items-center gap-1 rounded-full border border-parques-yellow/40 bg-night-950/80 px-2.5 py-1 text-[0.6rem] font-bold tracking-wide text-parques-yellow uppercase backdrop-blur-md">
+                <Trophy size={10} aria-hidden="true" />
+                Líder
+              </span>
+            </div>
+
+            <div className="relative flex h-full min-h-[14rem] flex-col justify-end p-4">
+              <p className="font-display truncate text-xl leading-none font-bold text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+                {leader.character.name}
+              </p>
+              <p className="mt-1.5 text-[0.7rem] font-semibold text-cream/90">
+                {leader.wins} {pluralize(leader.wins, 'victoria', 'victorias')} · {formatPercent(leader.winRate)}
+              </p>
             </div>
           </Link>
         ) : (
@@ -433,7 +443,7 @@ export function DashboardPage() {
                   aria-pressed={isSelected}
                   aria-current={day.isToday ? 'date' : undefined}
                   className={cn(
-                    'group relative flex min-h-[3.3rem] flex-col justify-between rounded-2xl border p-1.5 text-left transition sm:min-h-[4.35rem] sm:p-2',
+                    'group relative flex min-h-[3rem] flex-col justify-between rounded-xl border p-1 text-left transition sm:min-h-[4rem] sm:p-2',
                     day.inMonth ? 'bg-white/[0.025]' : 'bg-transparent opacity-35 hover:opacity-70',
                     count > 0
                       ? count >= 3
@@ -457,10 +467,10 @@ export function DashboardPage() {
                   </span>
 
                   {count > 0 ? (
-                    <span className="inline-flex w-fit items-center gap-1 rounded-full border border-parques-green/30 bg-night-950/45 px-1.5 py-0.5 text-[0.62rem] leading-none font-bold text-[#9df5c4] sm:px-2 sm:text-[0.65rem]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-parques-green" aria-hidden="true" />
-                      {count}
-                      <span className="hidden sm:inline">{count === 1 ? 'partida' : 'partidas'}</span>
+                    <span className="inline-flex max-w-full items-center gap-1 overflow-hidden rounded-full border border-parques-green/30 bg-night-950/45 px-1.5 py-0.5 text-[0.6rem] leading-none font-bold text-[#9df5c4] sm:px-2 sm:text-[0.62rem]">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-parques-green" aria-hidden="true" />
+                      <span className="truncate">{count}</span>
+                      <span className="hidden truncate sm:inline">{count === 1 ? 'partida' : 'partidas'}</span>
                     </span>
                   ) : (
                     <span className="hidden text-[0.6rem] font-medium text-fog group-hover:inline sm:inline">
