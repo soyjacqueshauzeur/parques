@@ -5,7 +5,6 @@ import {
   CalendarDays,
   CirclePlay,
   Flag,
-  ListOrdered,
   LoaderCircle,
   Sparkles,
   Trash2,
@@ -17,7 +16,6 @@ import { toast } from 'sonner'
 import { ColorAssignments } from '../components/game/ColorAssignments'
 import { GameResultDialog, type ResultRow } from '../components/game/GameResultDialog'
 import { PlayerPicker } from '../components/game/PlayerPicker'
-import { PositionAssigner, type AssignablePlayer } from '../components/game/PositionAssigner'
 import { ColorBadge, LiveBadge, PositionBadge } from '../components/ui/Badges'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -39,6 +37,15 @@ import {
 } from '../lib/metrics'
 import { APP_DATA_KEY } from '../lib/queryClient'
 import type { Character, ColorKey, SelectedPlayer } from '../lib/types'
+
+function shuffle<T>(array: T[]): T[] {
+  const arr = [...array]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
 
 function SetupRail({
   selected,
@@ -158,7 +165,7 @@ export function MesaPage() {
 
   const [selected, setSelected] = useState<SelectedPlayer[]>([])
   const [playedOn, setPlayedOn] = useState(todayISO())
-  const [order, setOrder] = useState<string[]>([])
+  const [winnerId, setWinnerId] = useState<string | null>(null)
   const [confirmFinishOpen, setConfirmFinishOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [result, setResult] = useState<{ playedOn: string; rows: ResultRow[] } | null>(null)
@@ -188,7 +195,7 @@ export function MesaPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: APP_DATA_KEY })
       setSelected([])
-      setOrder([])
+      setWinnerId(null)
       setFinishError(null)
       toast.success('Partida iniciada. ¡Que gane el mejor!')
     },
@@ -200,21 +207,28 @@ export function MesaPage() {
   const finishMutation = useMutation({
     mutationFn: async () => {
       if (!inProgress) throw new Error('No hay una partida en curso.')
-      if (order.length !== inProgress.players.length) throw new Error('Asigna un puesto a cada participante.')
-      const results = order.map((playerId, index) => ({ player_id: playerId, position: index + 1 }))
+      if (!winnerId) throw new Error('Selecciona quién ganó la partida.')
+      
+      // Asignar puesto 1 al ganador, 2-N aleatorios al resto
+      const nonWinners = shuffle(inProgress.players.filter((p) => p.id !== winnerId))
+      const results = [
+        { player_id: winnerId, position: 1 },
+        ...nonWinners.map((player, idx) => ({ player_id: player.id, position: idx + 2 })),
+      ]
+      
       await finishGame(inProgress.id, results)
       const rows: ResultRow[] = inProgress.players
         .map((player) => ({
           character: characterOrFallback(player.character_id, charactersById),
           color: player.color,
-          position: order.indexOf(player.id) + 1,
+          position: player.id === winnerId ? 1 : nonWinners.findIndex((p) => p.id === player.id) + 2,
         }))
         .sort((a, b) => a.position - b.position)
       return { playedOn: inProgress.played_on, rows }
     },
     onSuccess: async (saved) => {
       setConfirmFinishOpen(false)
-      setOrder([])
+      setWinnerId(null)
       setFinishError(null)
       setResult(saved)
       await queryClient.invalidateQueries({ queryKey: APP_DATA_KEY })
@@ -232,7 +246,7 @@ export function MesaPage() {
     },
     onSuccess: async () => {
       setCancelOpen(false)
-      setOrder([])
+      setWinnerId(null)
       setFinishError(null)
       await queryClient.invalidateQueries({ queryKey: APP_DATA_KEY })
       toast.success('Partida cancelada.')
@@ -263,7 +277,7 @@ export function MesaPage() {
     setStartError(null)
     if (selected.some((item) => item.characterId === characterId)) {
       setSelected((previous) => previous.filter((item) => item.characterId !== characterId))
-      setOrder((currentOrder) => currentOrder.filter((id) => id !== characterId))
+      if (winnerId === characterId) setWinnerId(null)
       return
     }
     if (selected.length >= 8) {

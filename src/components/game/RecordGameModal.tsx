@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, CalendarPlus, CheckCircle2, LoaderCircle } from 'lucide-react'
+import { AlertCircle, CalendarPlus, CheckCircle2, LoaderCircle, Trophy } from 'lucide-react'
 import { toast } from 'sonner'
+import { Avatar } from '../ui/Avatar'
+import { cn } from '../../lib/cn'
+import { getColor } from '../../lib/colors'
 import { useAppData } from '../../hooks/useAppData'
 import { recordFinishedGame } from '../../lib/api'
 import { firstAvailableColor } from '../../lib/colors'
@@ -10,7 +13,6 @@ import { APP_DATA_KEY } from '../../lib/queryClient'
 import type { ColorKey, SelectedPlayer } from '../../lib/types'
 import { ColorAssignments } from './ColorAssignments'
 import { PlayerPicker } from './PlayerPicker'
-import { PositionAssigner, type AssignablePlayer } from './PositionAssigner'
 import { Modal } from '../ui/Modal'
 
 interface RecordGameModalProps {
@@ -18,6 +20,15 @@ interface RecordGameModalProps {
   defaultDate: string
   onClose: () => void
   onCreated?: (playedOn: string) => void
+}
+
+function shuffle<T>(array: T[]): T[] {
+  const arr = [...array]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
 }
 
 export function RecordGameModal({ open, defaultDate, onClose, onCreated }: RecordGameModalProps) {
@@ -34,21 +45,21 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
 
   const [playedOn, setPlayedOn] = useState(defaultDate)
   const [selected, setSelected] = useState<SelectedPlayer[]>([])
-  const [order, setOrder] = useState<string[]>([])
+  const [winnerId, setWinnerId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
     setPlayedOn(defaultDate)
     setSelected([])
-    setOrder([])
+    setWinnerId(null)
     setFormError(null)
   }, [open, defaultDate])
 
   const toggleCharacter = (characterId: string) => {
     if (selected.some((item) => item.characterId === characterId)) {
       setSelected((previous) => previous.filter((item) => item.characterId !== characterId))
-      setOrder((currentOrder) => currentOrder.filter((id) => id !== characterId))
+      if (winnerId === characterId) setWinnerId(null)
       return
     }
     if (selected.length >= MAX_PLAYERS) return
@@ -63,22 +74,16 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
     )
   }
 
-  const assignablePlayers: AssignablePlayer[] = selected.flatMap((item) => {
-    const character = characterById.get(item.characterId)
-    return character ? [{ id: item.characterId, character, color: item.color }] : []
-  })
-
   const colorsValid = new Set(selected.map((item) => item.color)).size === selected.length
   const countValid = selected.length >= MIN_PLAYERS && selected.length <= MAX_PLAYERS
-  const orderValid = order.length === selected.length && selected.length > 0
-  const canSubmit = Boolean(playedOn) && countValid && colorsValid && orderValid
+  const winnerValid = Boolean(winnerId) && selected.some((item) => item.characterId === winnerId)
+  const canSubmit = Boolean(playedOn) && countValid && colorsValid && winnerValid
 
-  let statusHint = 'Elige entre 2 y 8 personajes y asígnales un puesto a todos.'
+  let statusHint = 'Elige entre 2 y 8 personajes y selecciona quién ganó.'
   if (selected.length > 0 && !countValid) {
     statusHint = `Elige al menos ${MIN_PLAYERS} personajes para jugar.`
-  } else if (countValid && !orderValid) {
-    const missing = selected.length - order.length
-    statusHint = `Faltan ${missing} ${missing === 1 ? 'puesto por asignar' : 'puestos por asignar'}: toca a los personajes en orden de llegada.`
+  } else if (countValid && !winnerValid) {
+    statusHint = 'Selecciona quién ganó la partida.'
   } else if (canSubmit) {
     statusHint = 'Todo listo: la partida quedará guardada como finalizada.'
   }
@@ -88,12 +93,18 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
       if (!playedOn) throw new Error('La fecha del juego es obligatoria.')
       if (!countValid) throw new Error(`Elige entre ${MIN_PLAYERS} y ${MAX_PLAYERS} personajes.`)
       if (!colorsValid) throw new Error('Cada personaje debe tener un color distinto.')
-      if (!orderValid) throw new Error('Asigna un puesto único a cada participante.')
-      const players = selected.map((item) => ({
-        character_id: item.characterId,
-        color: item.color,
-        position: order.indexOf(item.characterId) + 1,
-      }))
+      if (!winnerValid) throw new Error('Selecciona quién ganó la partida.')
+
+      // Asignar puesto 1 al ganador, 2-N aleatorios al resto
+      const nonWinners = shuffle(selected.filter((item) => item.characterId !== winnerId))
+      const players = [
+        { character_id: winnerId!, color: selected.find((item) => item.characterId === winnerId)!.color, position: 1 },
+        ...nonWinners.map((item, idx) => ({
+          character_id: item.characterId,
+          color: item.color,
+          position: idx + 2,
+        })),
+      ]
       return recordFinishedGame(playedOn, players)
     },
     onSuccess: async () => {
@@ -176,7 +187,7 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
           )}
         </section>
 
-        {selected.length > 0 ? (
+        {selected.length > 0 && (
           <>
             <section>
               <h3 className="font-display mb-2.5 text-base font-semibold text-cream">Colores</h3>
@@ -189,11 +200,36 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
             </section>
 
             <section>
-              <h3 className="font-display mb-2.5 text-base font-semibold text-cream">Puestos</h3>
-              <PositionAssigner players={assignablePlayers} order={order} onOrderChange={setOrder} compact />
+              <h3 className="font-display mb-2.5 text-base font-semibold text-cream">Ganador</h3>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {selected.map((item) => {
+                  const character = characterById.get(item.characterId)
+                  if (!character) return null
+                  const isWinner = winnerId === item.characterId
+                  return (
+                    <button
+                      key={item.characterId}
+                      type="button"
+                      onClick={() => setWinnerId(item.characterId)}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition',
+                        isWinner
+                          ? 'border-parques-yellow/50 bg-parques-yellow/15'
+                          : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20',
+                      )}
+                    >
+                      <Avatar character={character} size="xs" colorHex={getColor(item.color).hex} />
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-cream">
+                        {character.name}
+                      </span>
+                      {isWinner && <Trophy size={16} className="shrink-0 text-parques-yellow" aria-hidden="true" />}
+                    </button>
+                  )
+                })}
+              </div>
             </section>
           </>
-        ) : null}
+        )}
 
         <div
           role="status"

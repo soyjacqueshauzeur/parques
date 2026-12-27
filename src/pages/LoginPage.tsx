@@ -115,7 +115,7 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { username: '', password: '' },
+    defaultValues: { username: 'hauzuer', password: '' },
   })
 
   const onSubmit = handleSubmit(async (values) => {
