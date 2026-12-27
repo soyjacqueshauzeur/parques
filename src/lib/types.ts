@@ -15,6 +15,7 @@ export interface Character {
   name: string
   photo_path: string | null
   is_active: boolean
+  last_played_at: string | null
   created_at: string
   updated_at: string
 }
@@ -46,7 +47,6 @@ export interface AppData {
 
 export interface SelectedPlayer {
   characterId: string
-  color: ColorKey
 }
 
 export interface PlayerResultInput {

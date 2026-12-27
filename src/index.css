@@ -652,6 +652,16 @@ dialog.app-dialog-lg {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Sidebar: en pantallas bajas se oculta la tarjeta informativa para que      */
+/* la sesión y el botón de salir siempre queden visibles sin scroll.          */
+/* -------------------------------------------------------------------------- */
+@media (max-height: 860px) {
+  .sidebar-tip {
+    display: none;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Scrollbars                                                                 */
 /* -------------------------------------------------------------------------- */
 .thin-scroll {

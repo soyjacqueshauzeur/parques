@@ -1,52 +1,5 @@
 import { cn } from '../../lib/cn'
-import { getColor } from '../../lib/colors'
 import { ordinal } from '../../lib/format'
-import type { ColorKey } from '../../lib/types'
-
-export function ColorDot({
-  color,
-  size = 'md',
-  className,
-}: {
-  color: ColorKey
-  size?: 'sm' | 'md' | 'lg'
-  className?: string
-}) {
-  const info = getColor(color)
-  const sizes = { sm: 'h-2.5 w-2.5', md: 'h-3.5 w-3.5', lg: 'h-5 w-5' }
-  return (
-    <span
-      aria-hidden="true"
-      className={cn('inline-block shrink-0 rounded-full ring-2 ring-white/10', sizes[size], className)}
-      style={{ background: info.hex, boxShadow: `0 0 12px ${info.glow}` }}
-    />
-  )
-}
-
-export function ColorBadge({
-  color,
-  className,
-  size = 'md',
-}: {
-  color: ColorKey
-  className?: string
-  size?: 'sm' | 'md'
-}) {
-  const info = getColor(color)
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border font-semibold',
-        size === 'sm' ? 'px-2 py-0.5 text-[0.68rem]' : 'px-2.5 py-1 text-xs',
-        className,
-      )}
-      style={{ borderColor: `${info.hex}55`, background: info.glow, color: info.ink }}
-    >
-      <ColorDot color={color} size="sm" />
-      {info.label}
-    </span>
-  )
-}
 
 const PODIUM_STYLES: Record<number, string> = {
   1: 'border-parques-yellow/45 bg-parques-yellow/15 text-parques-yellow',

@@ -4,10 +4,9 @@ import { AlertCircle, CalendarPlus, CheckCircle2, LoaderCircle, Trophy } from 'l
 import { toast } from 'sonner'
 import { Avatar } from '../ui/Avatar'
 import { cn } from '../../lib/cn'
-import { getColor } from '../../lib/colors'
+import { PARQUES_COLORS } from '../../lib/colors'
 import { useAppData } from '../../hooks/useAppData'
 import { recordFinishedGame } from '../../lib/api'
-import { PARQUES_COLORS, firstAvailableColor } from '../../lib/colors'
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../lib/metrics'
 import { APP_DATA_KEY } from '../../lib/queryClient'
 import type { ColorKey, SelectedPlayer } from '../../lib/types'
@@ -62,15 +61,12 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
       return
     }
     if (selected.length >= MAX_PLAYERS) return
-    const color = firstAvailableColor(selected.map((item) => item.color))
-    if (!color) return
-    setSelected((previous) => [...previous, { characterId, color }])
+    setSelected((previous) => [...previous, { characterId }])
   }
 
-  const colorsValid = new Set(selected.map((item) => item.color)).size === selected.length
   const countValid = selected.length >= MIN_PLAYERS && selected.length <= MAX_PLAYERS
   const winnerValid = Boolean(winnerId) && selected.some((item) => item.characterId === winnerId)
-  const canSubmit = Boolean(playedOn) && countValid && colorsValid && winnerValid
+  const canSubmit = Boolean(playedOn) && countValid && winnerValid
 
   let statusHint = 'Elige entre 2 y 8 personajes y selecciona quién ganó.'
   if (selected.length > 0 && !countValid) {
@@ -85,24 +81,22 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
     mutationFn: async () => {
       if (!playedOn) throw new Error('La fecha del juego es obligatoria.')
       if (!countValid) throw new Error(`Elige entre ${MIN_PLAYERS} y ${MAX_PLAYERS} personajes.`)
-      if (!colorsValid) throw new Error('Cada personaje debe tener un color distinto.')
       if (!winnerValid) throw new Error('Selecciona quién ganó la partida.')
 
-      // Asignar colores aleatorios
-      const shuffledColors = shuffle([...PARQUES_COLORS])
+      // Los colores ya no se muestran en la app; se asignan al azar para que
+      // cada participante tenga uno válido y distinto en la base de datos.
+      const colors = shuffle(PARQUES_COLORS.map((color) => color.key))
       const colorAssignment = new Map<string, ColorKey>()
-      selected.forEach((item, idx) => {
-        colorAssignment.set(item.characterId, shuffledColors[idx].key)
-      })
+      selected.forEach((item, index) => colorAssignment.set(item.characterId, colors[index]))
 
-      // Asignar puesto 1 al ganador, 2-N aleatorios al resto
+      // Puesto 1 para el ganador; del 2º en adelante se reparten al azar.
       const nonWinners = shuffle(selected.filter((item) => item.characterId !== winnerId))
       const players = [
         { character_id: winnerId!, color: colorAssignment.get(winnerId!)!, position: 1 },
-        ...nonWinners.map((item, idx) => ({
+        ...nonWinners.map((item, index) => ({
           character_id: item.characterId,
           color: colorAssignment.get(item.characterId)!,
-          position: idx + 2,
+          position: index + 2,
         })),
       ]
       return recordFinishedGame(playedOn, players)
@@ -123,7 +117,7 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
       open={open}
       onClose={onClose}
       title="Agregar partida manual"
-      description="Registra una partida que ya se jugó en otra fecha. Después podrás editarla o eliminarla desde el historial."
+      description="Registra una partida que ya se jugó en otra fecha. Solo necesitas elegir quiénes jugaron y quién ganó; después podrás editarla o eliminarla desde el historial."
       size="lg"
       dismissible={!mutation.isPending}
       footer={
@@ -174,7 +168,7 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
           </div>
           {activeCharacters.length === 0 ? (
             <p className="panel-inset px-4 py-4 text-sm text-mist">
-              No hay personajes activos. Crea o reactiva personajes en la sección Personajes.
+              No hay personajes activos. Activa un personaje desde la sección Partida.
             </p>
           ) : (
             <PlayerPicker
@@ -182,7 +176,6 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
               selected={selected}
               onToggle={toggleCharacter}
               max={MAX_PLAYERS}
-              variant="compact"
             />
           )}
         </section>
@@ -200,6 +193,7 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
                     key={item.characterId}
                     type="button"
                     onClick={() => setWinnerId(item.characterId)}
+                    aria-pressed={isWinner}
                     className={cn(
                       'flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition',
                       isWinner
@@ -207,7 +201,7 @@ export function RecordGameModal({ open, defaultDate, onClose, onCreated }: Recor
                         : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20',
                     )}
                   >
-                    <Avatar character={character} size="xs" colorHex={getColor(item.color).hex} />
+                    <Avatar character={character} size="xs" />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-cream">
                       {character.name}
                     </span>

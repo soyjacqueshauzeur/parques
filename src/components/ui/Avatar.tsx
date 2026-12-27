@@ -3,9 +3,10 @@ import { cn } from '../../lib/cn'
 import { photoUrl } from '../../lib/photos'
 import type { Character } from '../../lib/types'
 
-type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+type AvatarSize = 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 
 const SIZE_CLASSES: Record<AvatarSize, string> = {
+  xxs: 'h-6 w-6 rounded-lg text-[0.6rem]',
   xs: 'h-8 w-8 rounded-[0.65rem] text-[0.7rem]',
   sm: 'h-11 w-11 rounded-[0.95rem] text-sm',
   md: 'h-16 w-16 rounded-[1.2rem] text-xl',

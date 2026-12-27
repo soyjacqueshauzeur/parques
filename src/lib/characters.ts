@@ -8,6 +8,7 @@ export function characterOrFallback(id: string, charactersById: Map<string, Char
       name: 'Personaje',
       photo_path: null,
       is_active: false,
+      last_played_at: null,
       created_at: '',
       updated_at: '',
     }

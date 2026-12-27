@@ -10,7 +10,6 @@ import {
   CirclePlay,
   Dices,
   Sparkles,
-  TrendingUp,
   Trophy,
   UsersRound,
 } from 'lucide-react'
@@ -19,6 +18,8 @@ import { toast } from 'sonner'
 import { EditGameModal } from '../components/game/EditGameModal'
 import { GameCard } from '../components/game/GameCard'
 import { RecordGameModal } from '../components/game/RecordGameModal'
+import { Avatar } from '../components/ui/Avatar'
+import { PositionBadge } from '../components/ui/Badges'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StatCard } from '../components/ui/StatCard'
@@ -38,14 +39,31 @@ import { capitalize, formatGameDate, formatPercent, pluralize, todayISO } from '
 import {
   computeCharacterStats,
   getFinishedGames,
+  getPeriodRange,
   getRanking,
+  withRankingPositions,
   type GameWithPlayers,
+  type PeriodPreset,
 } from '../lib/metrics'
 import { APP_DATA_KEY } from '../lib/queryClient'
 
 const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const HEAT_STEP = 15 // 0.75rem de celda + 3px de separación
 const HEATMAP_WEEKS = 53
+
+const PERIOD_OPTIONS: Array<{ value: PeriodPreset; label: string }> = [
+  { value: 'day', label: 'Día' },
+  { value: 'week', label: 'Semana' },
+  { value: 'month', label: 'Mes' },
+  { value: 'year', label: 'Año' },
+]
+
+const PERIOD_LABEL: Record<PeriodPreset, string> = {
+  day: 'hoy',
+  week: 'esta semana',
+  month: 'este mes',
+  year: 'este año',
+}
 
 function shiftMonth(year: number, month: number, delta: number) {
   const date = new Date(year, month + delta, 1, 12)
@@ -175,13 +193,12 @@ function Heatmap({
 export function DashboardPage() {
   const { data, isPending, error, refetch } = useAppData()
   const queryClient = useQueryClient()
-  const today = todayISO()
+  const [now] = useState(() => new Date())
+  const today = todayISO(now)
+  const [period, setPeriod] = useState<PeriodPreset>('week')
 
   const [selectedDay, setSelectedDay] = useState(today)
-  const [calendarMonth, setCalendarMonth] = useState(() => {
-    const now = new Date()
-    return { year: now.getFullYear(), month: now.getMonth() }
-  })
+  const [calendarMonth, setCalendarMonth] = useState(() => ({ year: now.getFullYear(), month: now.getMonth() }))
   const [recordOpen, setRecordOpen] = useState(false)
   const [recordDate, setRecordDate] = useState(today)
   const [editingGame, setEditingGame] = useState<GameWithPlayers | null>(null)
@@ -205,8 +222,12 @@ export function DashboardPage() {
   )
   const finishedGames = useMemo(() => (data ? getFinishedGames(data) : []), [data])
   const countsByDay = useMemo(() => (data ? countGamesByDay(data.games) : {}), [data])
-  const ranking = useMemo(() => (data ? getRanking(computeCharacterStats(data)) : []), [data])
-  const leader = ranking[0]
+  const periodRanking = useMemo(
+    () => (data ? getRanking(computeCharacterStats(data, getPeriodRange(period, now))) : []),
+    [data, period, now],
+  )
+  const leader = periodRanking[0]
+  const chasers = withRankingPositions(periodRanking).slice(1)
   const activeCharacters = (data?.characters ?? []).filter((character) => character.is_active).length
   const totalDays = Object.keys(countsByDay).length
 
@@ -265,7 +286,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Dashboard"
+        eyebrow="Puntaje"
         title="Así va la casa."
         description="Mira de un vistazo qué días se ha jugado, quién lidera y registra las partidas de cualquier fecha."
         actions={
@@ -306,11 +327,19 @@ export function DashboardPage() {
           accent="#3fcb8e"
           delay={60}
         />
+        <StatCard
+          icon={UsersRound}
+          label="Personajes activos"
+          value={String(activeCharacters)}
+          hint="Disponibles para elegir en la mesa"
+          accent="#f27bb5"
+          delay={120}
+        />
         {leader ? (
           <Link
             to={`/personajes/${leader.character.id}`}
             className="panel animate-rise relative overflow-hidden"
-            style={{ animationDelay: '120ms' }}
+            style={{ animationDelay: '180ms' }}
           >
             {leader.character.photo_path ? (
               <>
@@ -344,22 +373,135 @@ export function DashboardPage() {
         ) : (
           <StatCard
             icon={Trophy}
-            label="Líder actual"
+            label="Líder"
             value="—"
-            hint="Se estrena con la primera partida"
+            hint={`Sin partidas ${PERIOD_LABEL[period]}`}
             accent="#f6c453"
-            delay={120}
+            delay={180}
           />
         )}
-        <StatCard
-          icon={UsersRound}
-          label="Personajes activos"
-          value={String(activeCharacters)}
-          hint="Disponibles para elegir en la mesa"
-          accent="#f27bb5"
-          delay={180}
-        />
       </div>
+
+      {/* Ranking del periodo: del 2º al último */}
+      <section
+        className="panel animate-rise mt-5 overflow-hidden lg:mt-6"
+        aria-labelledby="home-ranking-title"
+        style={{ animationDelay: '100ms' }}
+      >
+        <div className="flex flex-col gap-3 border-b border-white/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div>
+            <p className="eyebrow">Ranking</p>
+            <h2 id="home-ranking-title" className="font-display mt-1 text-xl font-semibold tracking-tight text-cream">
+              Detrás del líder
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-fog">
+              Quienes siguen al líder {PERIOD_LABEL[period]}; si empatan en partidas y victorias comparten puesto.
+              Gana quien tenga más victorias.
+            </p>
+          </div>
+          <div
+            role="group"
+            aria-label="Periodo del ranking"
+            className="flex shrink-0 flex-wrap gap-1.5"
+          >
+            {PERIOD_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={period === option.value}
+                onClick={() => setPeriod(option.value)}
+                className={cn(
+                  'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition',
+                  period === option.value
+                    ? 'border-brand-300/60 bg-brand-500/25 text-white shadow-[0_10px_24px_-14px_rgba(108,105,255,.9)]'
+                    : 'border-white/10 bg-white/[0.035] text-mist hover:border-white/20 hover:text-cream',
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {chasers.length === 0 ? (
+          <div className="px-4 py-7 text-center text-sm text-mist sm:px-5">
+            {periodRanking.length === 0
+              ? `No hay partidas finalizadas ${PERIOD_LABEL[period]}. Elige otro periodo para ver el ranking.`
+              : `Solo hay un personaje con partidas ${PERIOD_LABEL[period]}: ${leader?.character.name}.`}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full table-fixed border-collapse text-left">
+              <colgroup>
+                <col className="w-8 sm:w-12" />
+                <col />
+                <col className="w-9 sm:w-24" />
+                <col className="w-8 sm:w-24" />
+                <col className="w-10 sm:w-24" />
+              </colgroup>
+              <thead>
+                <tr className="text-[0.58rem] font-bold tracking-[0.1em] text-fog uppercase sm:text-[0.64rem] sm:tracking-[0.14em]">
+                  <th scope="col" className="py-2.5 pr-1 pl-3 font-bold sm:pr-3 sm:pl-5">
+                    #
+                  </th>
+                  <th scope="col" className="px-1 py-2.5 font-bold sm:px-3">
+                    Personaje
+                  </th>
+                  <th scope="col" className="px-1 py-2.5 text-right font-bold sm:px-3">
+                    <span className="sm:hidden">PJ</span>
+                    <span className="hidden sm:inline">Partidas</span>
+                  </th>
+                  <th scope="col" className="px-1 py-2.5 text-right font-bold sm:px-3">
+                    <span className="sm:hidden">V</span>
+                    <span className="hidden sm:inline">Victorias</span>
+                  </th>
+                  <th scope="col" className="py-2.5 pr-3 pl-1 text-right font-bold sm:pr-5 sm:pl-3">
+                    <span className="sm:hidden">%</span>
+                    <span className="hidden sm:inline">% victorias</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {chasers.map(({ row, rank, tied }) => (
+                  <tr
+                    key={row.character.id}
+                    className="border-t border-white/[0.055] transition hover:bg-white/[0.035]"
+                  >
+                    <td className="py-2.5 pr-1 pl-3 align-middle sm:pr-3 sm:pl-5">
+                      <span className="inline-flex items-center gap-1">
+                        <PositionBadge position={rank} size="sm" />
+                        {tied ? <span className="sr-only">(empatado)</span> : null}
+                      </span>
+                    </td>
+                    <td className="min-w-0 px-1 py-2.5 align-middle sm:px-3">
+                      <Link
+                        to={`/personajes/${row.character.id}`}
+                        className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-lg transition hover:text-white sm:gap-2.5"
+                        aria-label={`Ver ficha de ${row.character.name}${tied ? ', empatado' : ''}`}
+                      >
+                        <Avatar character={row.character} size="xxs" className="sm:hidden" />
+                        <Avatar character={row.character} size="xs" className="hidden sm:inline-flex" />
+                        <span className="truncate text-xs font-semibold text-cream sm:text-sm">
+                          {row.character.name}
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="tabular px-1 py-2.5 text-right text-xs text-mist sm:px-3 sm:text-sm">
+                      {row.games}
+                    </td>
+                    <td className="tabular px-1 py-2.5 text-right text-xs font-bold text-cream sm:px-3 sm:text-sm">
+                      {row.wins}
+                    </td>
+                    <td className="tabular py-2.5 pr-3 pl-1 text-right text-xs text-mist sm:pr-5 sm:pl-3 sm:text-sm">
+                      {formatPercent(row.winRate)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <div className="mt-5 lg:mt-6">
         <Heatmap countsByDay={countsByDay} today={today} selectedDay={selectedDay} onSelectDay={focusDay} />
@@ -467,10 +609,9 @@ export function DashboardPage() {
                   </span>
 
                   {count > 0 ? (
-                    <span className="inline-flex max-w-full items-center gap-1 overflow-hidden rounded-full border border-parques-green/30 bg-night-950/45 px-1.5 py-0.5 text-[0.6rem] leading-none font-bold text-[#9df5c4] sm:px-2 sm:text-[0.62rem]">
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-parques-green" aria-hidden="true" />
-                      <span className="truncate">{count}</span>
-                      <span className="hidden truncate sm:inline">{count === 1 ? 'partida' : 'partidas'}</span>
+                    <span className="inline-flex w-fit items-center gap-1 rounded-full border border-parques-green/30 bg-night-950/45 px-1.5 py-0.5 text-[0.62rem] leading-none font-bold text-[#9df5c4]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-parques-green" aria-hidden="true" />
+                      {count}
                     </span>
                   ) : (
                     <span className="hidden text-[0.6rem] font-medium text-fog group-hover:inline sm:inline">
@@ -530,8 +671,7 @@ export function DashboardPage() {
                 </span>
                 <h3 className="font-display mt-3 text-base font-semibold text-cream">Este día no tiene partidas</h3>
                 <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-mist">
-                  ¿Jugaron y faltó anotarlo? Agrégalo manualmente con los personajes, colores y puestos de esa
-                  noche.
+                  ¿Jugaron y faltó anotarlo? Elige quiénes jugaron y quién ganó esa noche.
                 </p>
                 <button
                   type="button"
@@ -556,7 +696,7 @@ export function DashboardPage() {
                 ))}
                 <p className="flex items-start gap-2 px-1 pt-1 text-[0.7rem] leading-relaxed text-fog">
                   <Sparkles size={13} className="mt-0.5 shrink-0 text-brand-300" aria-hidden="true" />
-                  Puedes editar la fecha y los puestos, o eliminar una partida. Los acumulados se recalculan al
+                  Puedes editar la fecha y los puestos, o eliminar una partida. El ranking se recalcula al
                   instante.
                 </p>
               </div>
@@ -564,30 +704,6 @@ export function DashboardPage() {
           </div>
         </section>
       </div>
-
-      {/* Accesos rápidos inferiores */}
-      {leader ? (
-        <section className="panel animate-rise mt-5 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 lg:mt-6" style={{ animationDelay: '300ms' }}>
-          <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-parques-yellow/30 bg-parques-yellow/10 text-parques-yellow">
-              <TrendingUp size={20} aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-cream">
-                {leader.character.name} lidera con {leader.totalPositions} puntos de suma.
-              </p>
-              <p className="mt-0.5 text-xs text-fog">
-                {leader.wins} {pluralize(leader.wins, 'victoria', 'victorias')} en {leader.games}{' '}
-                {pluralize(leader.games, 'partida', 'partidas')} · promedio {leader.average.toFixed(1)}
-              </p>
-            </div>
-          </div>
-          <Link to="/ranking" className="btn btn-secondary btn-sm shrink-0 self-start sm:self-auto">
-            Ver ranking completo
-            <ChevronRight size={15} aria-hidden="true" />
-          </Link>
-        </section>
-      ) : null}
 
       <RecordGameModal
         open={recordOpen}

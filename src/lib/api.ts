@@ -122,15 +122,15 @@ export async function fetchAppData(): Promise<AppData> {
   ])
 
   return {
-    // Orden de creación: las fichas base conservan su orden (Tita primero) y
-    // los personajes nuevos se agregan al final.
-    characters: characters
-      .slice()
-      .sort(
-        (a, b) =>
-          a.created_at.localeCompare(b.created_at) ||
-          a.name.localeCompare(b.name, 'es', { numeric: true }),
-      ),
+    // Activos primero (el que jugó más recientemente va arriba) y luego los
+    // inactivos; dentro de cada grupo se conserva el orden de creación.
+    characters: characters.slice().sort(
+      (a, b) =>
+        Number(b.is_active) - Number(a.is_active) ||
+        (b.last_played_at ?? '').localeCompare(a.last_played_at ?? '') ||
+        a.created_at.localeCompare(b.created_at) ||
+        a.name.localeCompare(b.name, 'es', { numeric: true }),
+    ),
     games,
     gamePlayers,
   }

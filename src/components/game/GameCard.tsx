@@ -1,12 +1,11 @@
 import { CalendarDays, Pencil, Trash2, UsersRound } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { characterOrFallback } from '../../lib/characters'
-import { getColor } from '../../lib/colors'
 import { capitalize, formatGameDate, pluralize } from '../../lib/format'
 import type { Character } from '../../lib/types'
 import type { GameWithPlayers } from '../../lib/metrics'
 import { Avatar } from '../ui/Avatar'
-import { ColorBadge, PositionBadge } from '../ui/Badges'
+import { PositionBadge } from '../ui/Badges'
 
 interface GameCardProps {
   game: GameWithPlayers
@@ -69,7 +68,6 @@ export function GameCard({ game, charactersById, onEdit, onDelete, hideDate = fa
       <ol className="space-y-1.5 p-3 sm:p-3.5">
         {players.map((player) => {
           const character = characterOrFallback(player.character_id, charactersById)
-          const info = getColor(player.color)
           const winner = player.position === 1
           return (
             <li
@@ -82,14 +80,13 @@ export function GameCard({ game, charactersById, onEdit, onDelete, hideDate = fa
               )}
             >
               <PositionBadge position={player.position} size="sm" />
-              <Avatar character={character} size="xs" colorHex={info.hex} />
+              <Avatar character={character} size="xs" />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-cream">{character.name}</span>
               {winner ? (
-                <span className="hidden shrink-0 rounded-full border border-parques-yellow/30 bg-parques-yellow/10 px-2 py-0.5 text-[0.62rem] font-bold tracking-wide text-parques-yellow uppercase sm:inline">
+                <span className="shrink-0 rounded-full border border-parques-yellow/30 bg-parques-yellow/10 px-2 py-0.5 text-[0.62rem] font-bold tracking-wide text-parques-yellow uppercase">
                   Ganó
                 </span>
               ) : null}
-              <ColorBadge color={player.color} size="sm" className="shrink-0" />
             </li>
           )
         })}

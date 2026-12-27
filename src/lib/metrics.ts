@@ -33,10 +33,11 @@ export interface EvolutionPoint {
   gameId: string
   position: number
   cumulative: number
+  winsCumulative: number
   playerCount: number
 }
 
-export type PeriodPreset = 'all' | 'year' | 'month' | 'custom'
+export type PeriodPreset = 'day' | 'week' | 'month' | 'year'
 
 export interface DateRange {
   from?: string
@@ -50,26 +51,45 @@ export function isDateInRange(isoDate: string, range?: DateRange): boolean {
   return true
 }
 
+function localISO(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 /**
- * Rango inclusivo de fechas ISO (YYYY-MM-DD). "Este año" y "este mes" no
- * ponen límite superior para no ocultar partidas con fecha futura.
+ * Rango inclusivo de fechas ISO (YYYY-MM-DD) para día, semana (lunes a domingo),
+ * mes o año, calculado con la fecha local del dispositivo.
  */
-export function getPeriodRange(
-  preset: PeriodPreset,
-  now: Date = new Date(),
-  custom: DateRange = {},
-): DateRange {
+export function getPeriodRange(preset: PeriodPreset, now: Date = new Date()): DateRange {
   const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  if (preset === 'year') return { from: `${year}-01-01` }
-  if (preset === 'month') return { from: `${year}-${month}-01` }
-  if (preset === 'custom') {
-    const range: DateRange = {}
-    if (custom.from) range.from = custom.from
-    if (custom.to) range.to = custom.to
-    return range
+  const month = now.getMonth()
+  const day = now.getDate()
+
+  if (preset === 'day') {
+    const iso = localISO(now)
+    return { from: iso, to: iso }
   }
-  return {}
+
+  if (preset === 'week') {
+    const mondayOffset = (now.getDay() + 6) % 7
+    const monday = new Date(year, month, day - mondayOffset, 12)
+    const sunday = new Date(year, month, day - mondayOffset + 6, 12)
+    return { from: localISO(monday), to: localISO(sunday) }
+  }
+
+  if (preset === 'month') {
+    return {
+      from: localISO(new Date(year, month, 1, 12)),
+      to: localISO(new Date(year, month + 1, 0, 12)),
+    }
+  }
+
+  return {
+    from: localISO(new Date(year, 0, 1, 12)),
+    to: localISO(new Date(year, 11, 31, 12)),
+  }
 }
 
 export function getFinishedGames(data: AppData, range?: DateRange): GameWithPlayers[] {
@@ -110,7 +130,7 @@ function chronological(a: CharacterGameEntry, b: CharacterGameEntry): number {
 
 /**
  * Estadísticas por personaje usando solo partidas finalizadas dentro del rango.
- * La suma de puestos es la métrica principal: menor es mejor.
+ * El ranking se decide por victorias; el % de victorias y las partidas desempatan.
  */
 export function computeCharacterStats(data: AppData, range?: DateRange): CharacterStats[] {
   const finished = getFinishedGames(data, range)
@@ -164,9 +184,16 @@ export function computeCharacterStats(data: AppData, range?: DateRange): Charact
   })
 }
 
+export interface RankedStat {
+  row: CharacterStats
+  /** Puesto con empates compartidos: 1, 2, 2, 4… */
+  rank: number
+  tied: boolean
+}
+
 /**
- * Ranking: más victorias. Desempate: menor promedio de puestos, más partidas,
- * y por último nombre. Solo entran personajes con partidas.
+ * Ranking: más victorias. Desempate: mejor % de victorias y luego más
+ * partidas; por último, nombre. Solo entran personajes con partidas.
  */
 export function getRanking(stats: CharacterStats[]): CharacterStats[] {
   return stats
@@ -175,22 +202,43 @@ export function getRanking(stats: CharacterStats[]): CharacterStats[] {
     .sort(
       (a, b) =>
         b.wins - a.wins ||
-        a.average - b.average ||
+        b.winRate - a.winRate ||
         b.games - a.games ||
         a.character.name.localeCompare(b.character.name, 'es'),
     )
 }
 
+/**
+ * Asigna puestos de competencia: si dos personajes tienen las mismas
+ * partidas y victorias (mismo %) comparten puesto y el siguiente se salta.
+ */
+export function withRankingPositions(ranking: CharacterStats[]): RankedStat[] {
+  const ranks: number[] = []
+  ranking.forEach((row, index) => {
+    const previous = ranking[index - 1]
+    const sameRecord = previous && previous.wins === row.wins && previous.games === row.games
+    ranks[index] = sameRecord ? ranks[index - 1] : index + 1
+  })
+  return ranking.map((row, index) => ({
+    row,
+    rank: ranks[index],
+    tied: (index > 0 && ranks[index] === ranks[index - 1]) || (index < ranking.length - 1 && ranks[index + 1] === ranks[index]),
+  }))
+}
+
 export function buildEvolution(history: CharacterGameEntry[]): EvolutionPoint[] {
   let cumulative = 0
+  let winsCumulative = 0
   return history.map((entry, index) => {
     cumulative += entry.position
+    if (entry.position === 1) winsCumulative += 1
     return {
       index: index + 1,
       date: entry.game.played_on,
       gameId: entry.game.id,
       position: entry.position,
       cumulative,
+      winsCumulative,
       playerCount: entry.playerCount,
     }
   })

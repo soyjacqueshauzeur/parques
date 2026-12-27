@@ -1,43 +1,46 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowRight,
+  ArchiveRestore,
   CalendarDays,
+  Check,
   CirclePlay,
   Flag,
-  ListOrdered,
   LoaderCircle,
+  Pencil,
+  Plus,
   Sparkles,
   Trash2,
   Trophy,
+  UserPlus,
   UsersRound,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ColorAssignments } from '../components/game/ColorAssignments'
+import { CharacterFormModal } from '../components/characters/CharacterFormModal'
 import { GameResultDialog, type ResultRow } from '../components/game/GameResultDialog'
-import { PlayerPicker } from '../components/game/PlayerPicker'
-import { ColorBadge, LiveBadge, PositionBadge } from '../components/ui/Badges'
+import { Avatar } from '../components/ui/Avatar'
+import { LiveBadge, PositionBadge } from '../components/ui/Badges'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader } from '../components/ui/PageHeader'
 import { ErrorState } from '../components/ui/States'
-import { Avatar } from '../components/ui/Avatar'
 import { useAppData } from '../hooks/useAppData'
-import { deleteGame, finishGame, startGame } from '../lib/api'
+import { deleteGame, finishGame, startGame, updateCharacter } from '../lib/api'
 import { characterOrFallback } from '../lib/characters'
 import { cn } from '../lib/cn'
-import { firstAvailableColor, getColor } from '../lib/colors'
-import { formatGameDate, todayISO } from '../lib/format'
+import { PARQUES_COLORS } from '../lib/colors'
+import { formatGameDate, formatPercent, todayISO } from '../lib/format'
 import {
   computeCharacterStats,
   getInProgressGame,
   getRanking,
+  withRankingPositions,
   type CharacterStats,
   type GameWithPlayers,
 } from '../lib/metrics'
 import { APP_DATA_KEY } from '../lib/queryClient'
-import type { Character, ColorKey, SelectedPlayer } from '../lib/types'
+import type { Character, SelectedPlayer } from '../lib/types'
 
 function shuffle<T>(array: T[]): T[] {
   const arr = [...array]
@@ -49,20 +52,20 @@ function shuffle<T>(array: T[]): T[] {
 }
 
 function SetupRail({
-  selected,
+  selectedIds,
   charactersById,
   ranking,
   mode = 'setup',
 }: {
-  selected: SelectedPlayer[]
+  selectedIds: string[]
   charactersById: Map<string, Character>
   ranking: CharacterStats[]
   mode?: 'setup' | 'inProgress'
 }) {
-  const podium = ranking.slice(0, 3)
+  const podium = withRankingPositions(ranking).slice(0, 3)
 
   return (
-    <aside className="hidden space-y-4 xl:block" aria-label="Resumen de la mesa">
+    <aside className="hidden space-y-4 xl:block" aria-label="Resumen de la partida">
       <section className="panel overflow-hidden p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display inline-flex items-center gap-2 text-base font-semibold text-cream">
@@ -70,46 +73,44 @@ function SetupRail({
             En mesa
           </h2>
           <span className="tabular rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[0.68rem] font-bold text-mist">
-            {selected.length}/8
+            {selectedIds.length}/8
           </span>
         </div>
 
-        {selected.length === 0 ? (
+        {selectedIds.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center">
             <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-brand-400/20 bg-brand-500/10 text-brand-300">
               <Sparkles size={18} aria-hidden="true" />
             </span>
             <p className="mt-3 text-sm font-semibold text-cream">La mesa está vacía</p>
             <p className="mt-1 text-xs leading-relaxed text-fog">
-              Elige personajes del tablero y aquí verás quiénes juegan y con qué color.
+              Elige personajes activos del tablero y aquí verás quiénes van a jugar.
             </p>
           </div>
         ) : (
           <>
             <ul className="mt-4 space-y-1.5">
-              {selected.map((item) => {
-                const character = charactersById.get(item.characterId)
+              {selectedIds.map((characterId) => {
+                const character = charactersById.get(characterId)
                 if (!character) return null
-                const info = getColor(item.color)
                 return (
                   <li
-                    key={item.characterId}
+                    key={characterId}
                     className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-2.5 py-2"
                   >
-                    <Avatar character={character} size="xs" colorHex={info.hex} />
+                    <Avatar character={character} size="xs" />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-cream">
                       {character.name}
                     </span>
-                    <ColorBadge color={item.color} size="sm" />
                   </li>
                 )
               })}
             </ul>
             <p className="mt-3 flex items-start gap-2 text-[0.7rem] leading-relaxed text-fog">
-              <ListOrdered size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <Sparkles size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
               {mode === 'inProgress'
-                ? 'Toca a cada personaje en orden de llegada para asignar su puesto.'
-                : 'Al iniciar la partida podrás marcar el orden de llegada de cada personaje.'}
+                ? 'Selecciona al ganador de la partida.'
+                : 'Al iniciar la partida podrás seleccionar quién ganó.'}
             </p>
           </>
         )}
@@ -119,41 +120,38 @@ function SetupRail({
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display inline-flex items-center gap-2 text-base font-semibold text-cream">
             <Trophy size={17} className="text-parques-yellow" aria-hidden="true" />
-            Podio actual
+            Top 3
           </h2>
-          <Link to="/ranking" className="text-[0.7rem] font-semibold text-brand-300 hover:text-brand-200">
-            Ver todo
+          <Link to="/" className="text-[0.7rem] font-semibold text-brand-300 hover:text-brand-200">
+            Ver ranking
           </Link>
         </div>
 
         {podium.length === 0 ? (
           <p className="mt-3 text-xs leading-relaxed text-fog">
-            Todavía no hay partidas finalizadas. El primer podio se arma cuando terminen la primera noche.
+            Todavía no hay partidas finalizadas. El ranking se estrena con la primera noche.
           </p>
         ) : (
           <ol className="mt-3 space-y-1.5">
-            {podium.map((row, index) => {
-              const info = getColor(row.history[row.history.length - 1]?.player.color ?? 'azul')
-              return (
-                <li key={row.character.id}>
-                  <Link
-                    to={`/personajes/${row.character.id}`}
-                    className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-2.5 py-2 transition hover:border-white/15 hover:bg-white/[0.05]"
-                  >
-                    <PositionBadge position={index + 1} size="sm" />
-                    <Avatar character={row.character} size="xs" colorHex={info.hex} />
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-cream">
-                      {row.character.name}
-                    </span>
-                    <span className="tabular shrink-0 text-sm font-bold text-cream">{row.totalPositions}</span>
-                  </Link>
-                </li>
-              )
-            })}
+            {podium.map(({ row, rank }) => (
+              <li key={row.character.id}>
+                <Link
+                  to={`/personajes/${row.character.id}`}
+                  className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-2.5 py-2 transition hover:border-white/15 hover:bg-white/[0.05]"
+                >
+                  <PositionBadge position={rank} size="sm" />
+                  <Avatar character={row.character} size="xs" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-cream">
+                    {row.character.name}
+                  </span>
+                  <span className="tabular shrink-0 text-sm font-bold text-cream">{row.wins}</span>
+                </Link>
+              </li>
+            ))}
           </ol>
         )}
         <p className="mt-3 text-[0.68rem] leading-relaxed text-fog">
-          La suma de puestos más baja lidera. Desempata victorias y luego promedio.
+          Gana quien tenga más victorias. Empate: mejor % de victorias y luego más partidas.
         </p>
       </section>
     </aside>
@@ -172,25 +170,36 @@ export function MesaPage() {
   const [result, setResult] = useState<{ playedOn: string; rows: ResultRow[] } | null>(null)
   const [finishError, setFinishError] = useState<string | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingCharacter, setEditingCharacter] = useState<Character | null>(null)
 
   const charactersById = useMemo(
     () => new Map((data?.characters ?? []).map((character) => [character.id, character])),
     [data],
   )
-  const activeCharacters = useMemo(
-    () => (data?.characters ?? []).filter((character) => character.is_active),
-    [data],
+  const allStats = useMemo(() => (data ? computeCharacterStats(data) : []), [data])
+  const statsById = useMemo(
+    () => new Map(allStats.map((item) => [item.character.id, item])),
+    [allStats],
   )
+  const ranking = useMemo(() => getRanking(allStats), [allStats])
   const inProgress = useMemo(() => (data ? getInProgressGame(data) : null), [data])
-  const ranking = useMemo(() => (data ? getRanking(computeCharacterStats(data)) : []), [data])
 
   const startMutation = useMutation({
     mutationFn: async () => {
       if (!playedOn) throw new Error('La fecha del juego es obligatoria.')
-      if (selected.length < 2) throw new Error('Elige al menos dos personajes.')
+      const activeSelected = selected.filter(
+        (item) => charactersById.get(item.characterId)?.is_active,
+      )
+      if (activeSelected.length < 2) throw new Error('Elige al menos dos personajes activos.')
+      // Los colores se asignan al azar internamente; la app ya no los muestra.
+      const colors = shuffle(PARQUES_COLORS.map((color) => color.key))
       return startGame(
         playedOn,
-        selected.map((item) => ({ character_id: item.characterId, color: item.color })),
+        activeSelected.map((item, index) => ({
+          character_id: item.characterId,
+          color: colors[index],
+        })),
       )
     },
     onSuccess: async () => {
@@ -209,20 +218,19 @@ export function MesaPage() {
     mutationFn: async () => {
       if (!inProgress) throw new Error('No hay una partida en curso.')
       if (!winnerId) throw new Error('Selecciona quién ganó la partida.')
-      
-      // Asignar puesto 1 al ganador, 2-N aleatorios al resto
-      const nonWinners = shuffle(inProgress.players.filter((p) => p.id !== winnerId))
+
+      // Puesto 1 para el ganador; del 2º en adelante se reparten al azar.
+      const nonWinners = shuffle(inProgress.players.filter((player) => player.id !== winnerId))
       const results = [
         { player_id: winnerId, position: 1 },
-        ...nonWinners.map((player, idx) => ({ player_id: player.id, position: idx + 2 })),
+        ...nonWinners.map((player, index) => ({ player_id: player.id, position: index + 2 })),
       ]
-      
+
       await finishGame(inProgress.id, results)
       const rows: ResultRow[] = inProgress.players
         .map((player) => ({
           character: characterOrFallback(player.character_id, charactersById),
-          color: player.color,
-          position: player.id === winnerId ? 1 : nonWinners.findIndex((p) => p.id === player.id) + 2,
+          position: player.id === winnerId ? 1 : nonWinners.findIndex((item) => item.id === player.id) + 2,
         }))
         .sort((a, b) => a.position - b.position)
       return { playedOn: inProgress.played_on, rows }
@@ -257,6 +265,17 @@ export function MesaPage() {
     },
   })
 
+  const activateMutation = useMutation({
+    mutationFn: (character: Character) => updateCharacter(character.id, { is_active: true }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: APP_DATA_KEY })
+      toast.success('Personaje activado.')
+    },
+    onError: (mutationError) => {
+      toast.error(mutationError instanceof Error ? mutationError.message : 'No se pudo activar el personaje.')
+    },
+  })
+
   if (isPending) {
     return (
       <div className="space-y-5">
@@ -274,27 +293,29 @@ export function MesaPage() {
     return <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />
   }
 
+  const openNew = () => {
+    setEditingCharacter(null)
+    setFormOpen(true)
+  }
+
+  const openEdit = (character: Character) => {
+    setEditingCharacter(character)
+    setFormOpen(true)
+  }
+
   const toggleCharacter = (characterId: string) => {
     setStartError(null)
+    const character = charactersById.get(characterId)
+    if (!character?.is_active) return
     if (selected.some((item) => item.characterId === characterId)) {
       setSelected((previous) => previous.filter((item) => item.characterId !== characterId))
-      if (winnerId === characterId) setWinnerId(null)
       return
     }
     if (selected.length >= 8) {
       toast.info('Máximo 8 personajes por partida.')
       return
     }
-    const color = firstAvailableColor(selected.map((item) => item.color))
-    if (!color) return
-    setSelected((previous) => [...previous, { characterId, color }])
-  }
-
-  const changeColor = (characterId: string, color: ColorKey) => {
-    if (selected.some((item) => item.color === color && item.characterId !== characterId)) return
-    setSelected((previous) =>
-      previous.map((item) => (item.characterId === characterId ? { ...item, color } : item)),
-    )
+    setSelected((previous) => [...previous, { characterId }])
   }
 
   const clearSelection = () => {
@@ -302,18 +323,24 @@ export function MesaPage() {
     setStartError(null)
   }
 
-  const selectedPlayers = selected.flatMap((item) => {
-    const character = charactersById.get(item.characterId)
-    return character ? [{ characterId: item.characterId, character, color: item.color }] : []
-  })
-  const colorsValid = new Set(selected.map((item) => item.color)).size === selected.length
-  const canStart = selected.length >= 2 && selected.length <= 8 && colorsValid && Boolean(playedOn)
+  // Solo cuentan los seleccionados que siguen activos.
+  const selectedIds = selected
+    .map((item) => item.characterId)
+    .filter((characterId) => charactersById.get(characterId)?.is_active)
+  const activeCount = data.characters.filter((character) => character.is_active).length
+  const inactiveCount = data.characters.length - activeCount
+  const canStart = selectedIds.length >= 2 && selectedIds.length <= 8 && Boolean(playedOn)
 
   let setupHint = 'Elige entre 2 y 8 personajes para comenzar.'
-  if (selected.length === 1) setupHint = 'Elige al menos un personaje más.'
-  else if (selected.length >= 2 && !colorsValid) setupHint = 'Cada personaje necesita un color distinto.'
-  else if (selected.length >= 2 && colorsValid) {
-    setupHint = `${selected.length} personajes listos para jugar.`
+  if (activeCount < 2) {
+    setupHint =
+      activeCount === 0
+        ? 'Activa al menos 2 personajes inactivos para poder jugar.'
+        : 'Activa al menos 1 personaje inactivo para poder jugar.'
+  } else if (selectedIds.length === 1) {
+    setupHint = 'Elige al menos un personaje más.'
+  } else if (selectedIds.length >= 2) {
+    setupHint = `${selectedIds.length} personajes listos para jugar.`
   }
 
   return (
@@ -336,9 +363,15 @@ export function MesaPage() {
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0">
             <PageHeader
-              eyebrow="Mesa de juego"
+              eyebrow="Partida"
               title="¿Quiénes juegan hoy?"
-              description="Elige de 2 a 8 personajes. Cada uno recibe un color distinto y juntos inician la partida."
+              description="Elige de 2 a 8 personajes activos. Aquí están todos: primero los activos y abajo en gris los inactivos."
+              actions={
+                <button type="button" className="btn btn-secondary" onClick={openNew}>
+                  <UserPlus size={17} aria-hidden="true" />
+                  Nuevo personaje
+                </button>
+              }
             />
 
             <div className="panel-soft mb-5 flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -365,56 +398,195 @@ export function MesaPage() {
               </p>
             </div>
 
-            {activeCharacters.length === 0 ? (
+            {data.characters.length === 0 ? (
               <div className="panel">
                 <EmptyState
                   icon={UsersRound}
-                  title="No hay personajes activos"
-                  description="Crea un personaje o activa uno inactivo para poder armar la mesa."
+                  title="Todavía no hay personajes"
+                  description="Crea el primer personaje de la familia para poder armar la partida."
                   action={
-                    <Link to="/personajes" className="btn btn-primary">
-                      Ir a Personajes
-                      <ArrowRight size={16} aria-hidden="true" />
-                    </Link>
+                    <button type="button" className="btn btn-primary" onClick={openNew}>
+                      <UserPlus size={16} aria-hidden="true" />
+                      Nuevo personaje
+                    </button>
                   }
                 />
               </div>
             ) : (
               <>
                 <section aria-labelledby="mesa-personajes-title">
-                  <div className="mb-3 flex items-end justify-between gap-3">
+                  <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
                     <div>
                       <h2 id="mesa-personajes-title" className="font-display text-xl font-semibold tracking-tight text-cream">
                         Personajes
                       </h2>
-                      <p className="mt-0.5 text-xs text-fog">Toca una tarjeta para sumarla a la mesa o quitarla.</p>
+                      <p className="mt-0.5 text-xs text-fog">
+                        Toca un personaje activo para sumarlo a la partida. Los inactivos están en gris; actívalos para que puedan jugar.
+                      </p>
                     </div>
-                    <span className="tabular rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-bold text-mist">
-                      {selected.length}/8 en mesa
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[0.68rem] font-semibold">
+                      <span className="rounded-full border border-parques-green/25 bg-parques-green/10 px-2.5 py-1 text-parques-green">
+                        {activeCount} {activeCount === 1 ? 'activo' : 'activos'}
+                      </span>
+                      <span className="rounded-full border border-parques-red/25 bg-parques-red/10 px-2.5 py-1 text-parques-red">
+                        {inactiveCount} {inactiveCount === 1 ? 'inactivo' : 'inactivos'}
+                      </span>
+                      <span className="tabular rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-mist">
+                        {selectedIds.length}/8 en mesa
+                      </span>
+                    </div>
                   </div>
-                  <PlayerPicker
-                    characters={activeCharacters}
-                    selected={selected}
-                    onToggle={toggleCharacter}
-                    max={8}
-                  />
-                </section>
 
-                <section aria-labelledby="mesa-colores-title" className="mt-6">
-                  <div className="mb-3">
-                    <h2 id="mesa-colores-title" className="font-display text-xl font-semibold tracking-tight text-cream">
-                      Reparte los colores
-                    </h2>
-                    <p className="mt-0.5 text-xs text-fog">
-                      El color se elige en cada partida y no puede repetirse entre los personajes en mesa.
-                    </p>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
+                    {data.characters.map((character, index) => {
+                      const stats = statsById.get(character.id)
+                      const games = stats?.games ?? 0
+                      const wins = stats?.wins ?? 0
+                      const winRate = formatPercent(stats?.winRate ?? 0)
+                      const isInactive = !character.is_active
+                      const isSelected = selectedIds.includes(character.id)
+                      const blocked = !isInactive && !isSelected && selectedIds.length >= 8
+                      const isActivating =
+                        activateMutation.isPending && activateMutation.variables?.id === character.id
+
+                      return (
+                        <div key={character.id} className="relative">
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            aria-label={
+                              isInactive
+                                ? `${character.name}, inactivo. Actívalo para que pueda jugar.`
+                                : isSelected
+                                  ? `${character.name}, en mesa. Toca para quitar.`
+                                  : `${character.name}, sin seleccionar. Toca para agregar a la partida.`
+                            }
+                            disabled={isInactive || blocked}
+                            onClick={() => toggleCharacter(character.id)}
+                            className={cn(
+                              'character-card animate-rise w-full disabled:opacity-100',
+                              blocked && 'disabled:opacity-40',
+                              isInactive && 'border-white/[0.07] bg-night-950/35',
+                            )}
+                            style={
+                              {
+                                '--chip-color': isSelected ? '#8a8bff' : undefined,
+                                animationDelay: `${Math.min(index * 35, 280)}ms`,
+                              } as CSSProperties
+                            }
+                          >
+                            <div className="relative aspect-square w-full overflow-hidden">
+                              <Avatar
+                                character={character}
+                                size="xl"
+                                colorHex={isInactive ? '#4b5575' : undefined}
+                                inactive={isInactive}
+                                className="h-full w-full rounded-none border-0 transition duration-500 group-hover:scale-[1.035]"
+                              />
+                              <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/15 to-night-950/5"
+                              />
+
+                              <span
+                                className={cn(
+                                  'pointer-events-none absolute top-2.5 left-2.5 rounded-full border px-2 py-0.5 text-[0.58rem] font-bold tracking-wide uppercase backdrop-blur-md',
+                                  isInactive
+                                    ? 'border-parques-red/35 bg-night-950/65 text-parques-red'
+                                    : 'border-parques-green/35 bg-night-950/65 text-parques-green',
+                                )}
+                              >
+                                {isInactive ? 'Inactivo' : 'Activo'}
+                              </span>
+
+                              <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3 pr-10">
+                                <p className="font-display truncate text-[1.05rem] leading-tight font-semibold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+                                  {character.name}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="px-2.5 pt-2 pb-2.5 sm:px-3">
+                              <dl className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.06] bg-white/[0.03] px-1.5 py-2 text-center">
+                                <div>
+                                  <dd className="font-display tabular text-sm leading-none font-bold text-cream sm:text-base">
+                                    {games}
+                                  </dd>
+                                  <dt className="mt-1 text-[0.55rem] font-semibold tracking-wide text-fog uppercase" title="Partidas">
+                                    <span className="sm:hidden">PJ</span>
+                                    <span className="hidden sm:inline">Partidas</span>
+                                  </dt>
+                                </div>
+                                <div>
+                                  <dd className="font-display tabular text-sm leading-none font-bold text-cream sm:text-base">
+                                    {wins}
+                                  </dd>
+                                  <dt className="mt-1 text-[0.55rem] font-semibold tracking-wide text-fog uppercase" title="Victorias">
+                                    <span className="sm:hidden">V</span>
+                                    <span className="hidden sm:inline">Victorias</span>
+                                  </dt>
+                                </div>
+                                <div>
+                                  <dd className="font-display tabular text-sm leading-none font-bold text-cream sm:text-base">
+                                    {winRate}
+                                  </dd>
+                                  <dt className="mt-1 text-[0.55rem] font-semibold tracking-wide text-fog uppercase" title="Porcentaje de victorias">
+                                    <span className="sm:hidden">%</span>
+                                    <span className="hidden sm:inline">% vict.</span>
+                                  </dt>
+                                </div>
+                              </dl>
+
+                              <div className="mt-2 flex h-7 items-center justify-between gap-2 px-0.5">
+                                {isSelected ? (
+                                  <span className="inline-flex items-center gap-1.5 text-[0.7rem] font-semibold text-brand-200">
+                                    <Check size={13} strokeWidth={3} aria-hidden="true" />
+                                    En mesa
+                                  </span>
+                                ) : isInactive ? (
+                                  <span className="text-[0.68rem] font-semibold text-parques-red/90">Inactivo</span>
+                                ) : (
+                                  <>
+                                    <span className="truncate text-[0.68rem] font-medium text-fog">
+                                      {blocked ? 'Máximo 8 en mesa' : 'Toca para elegir'}
+                                    </span>
+                                    <Plus size={14} className="shrink-0 text-fog" aria-hidden="true" />
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            className="icon-button absolute top-2 right-2 z-10 h-8 w-8 border-white/20 bg-night-950/65 text-cream backdrop-blur-md hover:bg-night-950/85"
+                            onClick={() => openEdit(character)}
+                            aria-label={`Editar ${character.name}`}
+                            title="Editar nombre, foto o estado"
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>
+
+                          {isInactive ? (
+                            <button
+                              type="button"
+                              className="absolute right-2.5 bottom-2.5 z-10 inline-flex h-7 items-center gap-1 rounded-lg border border-white/20 bg-white/[0.07] px-2.5 text-[0.68rem] font-semibold text-cream transition hover:bg-white/[0.13] disabled:opacity-50"
+                              onClick={() => activateMutation.mutate(character)}
+                              disabled={isActivating}
+                              aria-label={`Activar ${character.name}`}
+                            >
+                              {isActivating ? (
+                                <LoaderCircle size={13} className="animate-spin" aria-hidden="true" />
+                              ) : (
+                                <ArchiveRestore size={13} aria-hidden="true" />
+                              )}
+                              Activar
+                            </button>
+                          ) : null}
+                        </div>
+                      )
+                    })}
                   </div>
-                  <ColorAssignments
-                    selected={selected}
-                    characters={activeCharacters}
-                    onChange={changeColor}
-                  />
                 </section>
 
                 <div className="sticky bottom-[calc(4.85rem+env(safe-area-inset-bottom))] z-20 mt-6 lg:bottom-4">
@@ -432,7 +604,7 @@ export function MesaPage() {
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      {selected.length > 0 ? (
+                      {selectedIds.length > 0 ? (
                         <button
                           type="button"
                           className="btn btn-ghost"
@@ -465,14 +637,14 @@ export function MesaPage() {
             )}
           </div>
 
-          <SetupRail selected={selectedPlayers} charactersById={charactersById} ranking={ranking} />
+          <SetupRail selectedIds={selectedIds} charactersById={charactersById} ranking={ranking} />
         </div>
       )}
 
       <ConfirmDialog
         open={confirmFinishOpen}
         title="¿Finalizar la partida?"
-        message="Los puestos quedarán guardados en el historial y el ranking se actualizará al instante. Después podrás corregir la fecha o los puestos desde el historial."
+        message="El ganador y el resto de puestos quedarán guardados en el historial y el ranking se actualizará al instante. Después podrás corregir la fecha o los puestos desde el historial."
         confirmLabel="Sí, finalizar"
         cancelLabel="Volver"
         tone="primary"
@@ -499,6 +671,12 @@ export function MesaPage() {
         results={result?.rows ?? []}
         onClose={() => setResult(null)}
       />
+
+      <CharacterFormModal
+        open={formOpen}
+        character={editingCharacter}
+        onClose={() => setFormOpen(false)}
+      />
     </>
   )
 }
@@ -522,18 +700,17 @@ function InProgressView({
   onCancel: () => void
   finishError: string | null
 }) {
-  const players: Array<{ id: string; character: Character; color: ColorKey }> = game.players.map((player) => ({
+  const players: Array<{ id: string; character: Character }> = game.players.map((player) => ({
     id: player.id,
     character: characterOrFallback(player.character_id, charactersById),
-    color: player.color,
   }))
-  const allAssigned = Boolean(winnerId) && players.some((player) => player.id === winnerId)
+  const winnerSelected = Boolean(winnerId) && players.some((player) => player.id === winnerId)
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="min-w-0">
         <PageHeader
-          eyebrow="Mesa de juego"
+          eyebrow="Partida"
           title="Partida en curso"
           description={`${formatGameDate(game.played_on, 'long')} · ${players.length} ${players.length === 1 ? 'personaje' : 'personajes'} en la mesa.`}
           actions={<LiveBadge />}
@@ -564,13 +741,14 @@ function InProgressView({
         <div className="panel p-4 sm:p-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {players.map((player) => {
-              const info = getColor(player.color)
               const isWinner = winnerId === player.id
               return (
                 <button
                   key={player.id}
                   type="button"
                   onClick={() => onWinnerChange(player.id)}
+                  aria-pressed={isWinner}
+                  aria-label={`${player.character.name}${isWinner ? ', ganador seleccionado' : ', elegir como ganador'}`}
                   className={cn(
                     'flex flex-col items-center rounded-2xl border px-3 pt-4 pb-3 text-center transition',
                     isWinner
@@ -578,12 +756,17 @@ function InProgressView({
                       : 'border-white/[0.09] bg-night-950/45 hover:border-brand-400/55 hover:bg-white/[0.055]',
                   )}
                 >
-                  <Avatar character={player.character} size="md" colorHex={info.hex} />
+                  <Avatar character={player.character} size="md" />
                   <p className="font-display mt-2 w-full truncate text-sm font-semibold text-cream">
                     {player.character.name}
                   </p>
-                  {isWinner && (
-                    <Trophy size={16} className="mt-1 text-parques-yellow" aria-hidden="true" />
+                  {isWinner ? (
+                    <span className="mt-1 inline-flex items-center gap-1 text-[0.65rem] font-bold tracking-wide text-parques-yellow uppercase">
+                      <Trophy size={13} aria-hidden="true" />
+                      Ganador
+                    </span>
+                  ) : (
+                    <span className="mt-1 text-[0.65rem] font-medium text-fog">Elegir</span>
                   )}
                 </button>
               )
@@ -595,9 +778,7 @@ function InProgressView({
           <div className="panel sheen flex flex-col gap-3 border-brand-400/25 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
             <div className="min-w-0">
               <p className="font-display text-sm font-semibold text-cream">
-                {allAssigned
-                  ? 'Ganador seleccionado. Todo listo para guardar.'
-                  : 'Selecciona quién ganó la partida.'}
+                {winnerSelected ? 'Ganador seleccionado. Todo listo para guardar.' : 'Selecciona quién ganó la partida.'}
               </p>
               {finishError ? (
                 <p role="alert" className="mt-1 text-xs font-medium text-parques-red">
@@ -609,9 +790,9 @@ function InProgressView({
             </div>
             <button
               type="button"
-              className={cn('btn btn-primary shrink-0')}
+              className="btn btn-primary shrink-0"
               onClick={onFinish}
-              disabled={!allAssigned}
+              disabled={!winnerSelected}
             >
               <Flag size={17} aria-hidden="true" />
               Finalizar partida
@@ -621,7 +802,7 @@ function InProgressView({
       </div>
 
       <SetupRail
-        selected={game.players.map((player) => ({ characterId: player.character_id, color: player.color }))}
+        selectedIds={game.players.map((player) => player.character_id)}
         charactersById={charactersById}
         ranking={ranking}
         mode="inProgress"

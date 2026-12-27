@@ -15,35 +15,25 @@ import {
   CalendarDays,
   CirclePlay,
   Dices,
-  Hash,
-  Medal,
   Pencil,
   Target,
-  TrendingUp,
   Trophy,
 } from 'lucide-react'
 import { CharacterFormModal } from '../components/characters/CharacterFormModal'
 import { Avatar } from '../components/ui/Avatar'
-import { ColorBadge, PositionBadge } from '../components/ui/Badges'
+import { PositionBadge } from '../components/ui/Badges'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/States'
 import { StatCard } from '../components/ui/StatCard'
 import { useAppData } from '../hooks/useAppData'
 import { cn } from '../lib/cn'
-import { getColor } from '../lib/colors'
-import {
-  capitalize,
-  formatDecimal,
-  formatGameDate,
-  formatPercent,
-  ordinal,
-  pluralize,
-} from '../lib/format'
+import { capitalize, formatGameDate, formatPercent, pluralize } from '../lib/format'
 import {
   buildEvolution,
   computeCharacterStats,
   getDistributionRows,
   getRanking,
+  withRankingPositions,
 } from '../lib/metrics'
 
 const HISTORY_PAGE = 8
@@ -52,7 +42,6 @@ export function CharacterDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { data, isPending, error, refetch } = useAppData()
 
-  const [chartMode, setChartMode] = useState<'position' | 'cumulative'>('position')
   const [visibleHistory, setVisibleHistory] = useState(HISTORY_PAGE)
   const [editOpen, setEditOpen] = useState(false)
 
@@ -66,8 +55,8 @@ export function CharacterDetailPage() {
     [stats, id],
   )
   const character = id ? charactersById.get(id) ?? characterStats?.character ?? null : null
-  const ranking = useMemo(() => getRanking(stats), [stats])
-  const rankPosition = ranking.findIndex((row) => row.character.id === id) + 1 || null
+  const ranking = useMemo(() => withRankingPositions(getRanking(stats)), [stats])
+  const rankPosition = ranking.find((item) => item.row.character.id === id)?.rank ?? null
   const evolution = useMemo(
     () => (characterStats ? buildEvolution(characterStats.history) : []),
     [characterStats],
@@ -78,8 +67,8 @@ export function CharacterDetailPage() {
       <div className="space-y-5">
         <div className="h-5 w-32 animate-pulse rounded-full bg-white/[0.05]" />
         <div className="h-56 animate-pulse rounded-3xl bg-white/[0.04]" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          {Array.from({ length: 6 }, (_, index) => (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => (
             <div key={index} className="h-32 animate-pulse rounded-3xl bg-white/[0.045]" />
           ))}
         </div>
@@ -98,11 +87,11 @@ export function CharacterDetailPage() {
         <EmptyState
           icon={Dices}
           title="Personaje no encontrado"
-          description="Puede que se haya eliminado o que el enlace no sea correcto. Vuelve a la lista de personajes para elegir otra ficha."
+          description="Puede que se haya eliminado o que el enlace no sea correcto. Vuelve a Partida para elegir otra ficha."
           action={
-            <Link to="/personajes" className="btn btn-primary">
+            <Link to="/mesa" className="btn btn-primary">
               <ArrowLeft size={16} aria-hidden="true" />
-              Ver personajes
+              Volver a Partida
             </Link>
           }
         />
@@ -116,31 +105,18 @@ export function CharacterDetailPage() {
   const maxPositionSeen = Math.max(2, ...history.map((entry) => entry.playerCount))
   const distribution = getDistributionRows(characterStats).filter((row) => row.position <= maxPositionSeen)
   const maxDistribution = Math.max(1, ...distribution.map((row) => row.count))
-
-  const colorUsage = new Map<string, { color: (typeof history)[number]['player']['color']; count: number }>()
-  for (const entry of history) {
-    const current = colorUsage.get(entry.player.color)
-    colorUsage.set(entry.player.color, {
-      color: entry.player.color,
-      count: (current?.count ?? 0) + 1,
-    })
-  }
-  const topColors = Array.from(colorUsage.values()).sort((a, b) => b.count - a.count)
   const distinctDays = new Set(history.map((entry) => entry.game.played_on)).size
   const firstGame = history[0]
   const lastGame = history[history.length - 1]
-  const maxPlayersForChart = Math.max(2, ...evolution.map((point) => point.playerCount))
-
-  const chartColor = chartMode === 'position' ? '#3dd6e8' : '#f6c453'
 
   return (
     <>
       <Link
-        to="/personajes"
+        to="/mesa"
         className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-mist transition hover:text-cream"
       >
         <ArrowLeft size={16} aria-hidden="true" />
-        Todos los personajes
+        Volver a Partida
       </Link>
 
       {/* Ficha principal */}
@@ -182,11 +158,6 @@ export function CharacterDetailPage() {
                     Aún sin puesto en el ranking
                   </span>
                 )}
-                {characterStats.bestPosition ? (
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-mist">
-                    Mejor puesto: {ordinal(characterStats.bestPosition)}
-                  </span>
-                ) : null}
               </div>
             </div>
           </div>
@@ -205,45 +176,21 @@ export function CharacterDetailPage() {
       </section>
 
       {/* Estadísticas principales */}
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <StatCard
-          icon={Hash}
-          label="Suma de puestos"
-          value={String(characterStats.totalPositions)}
-          hint="Menor es mejor"
-          accent="#f6c453"
-        />
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           icon={Dices}
           label="Partidas"
           value={String(characterStats.games)}
           hint={`${distinctDays} ${pluralize(distinctDays, 'día', 'días')} de juego`}
           accent="#8a8bff"
-          delay={50}
-        />
-        <StatCard
-          icon={TrendingUp}
-          label="Promedio"
-          value={formatDecimal(characterStats.average, 2)}
-          hint="Puestos por partida"
-          accent="#3dd6e8"
-          delay={100}
         />
         <StatCard
           icon={Trophy}
           label="Victorias"
           value={String(characterStats.wins)}
-          hint="Puestos 1º"
+          hint="Partidas ganadas"
           accent="#f6c453"
-          delay={150}
-        />
-        <StatCard
-          icon={Medal}
-          label="Podios"
-          value={String(characterStats.podiums)}
-          hint="Puestos 1º a 3º"
-          accent="#f59e57"
-          delay={200}
+          delay={60}
         />
         <StatCard
           icon={Target}
@@ -251,7 +198,7 @@ export function CharacterDetailPage() {
           value={formatPercent(characterStats.winRate)}
           hint={hasGames ? 'Sobre partidas jugadas' : 'Sin partidas aún'}
           accent="#3fcb8e"
-          delay={250}
+          delay={120}
         />
       </div>
 
@@ -260,57 +207,29 @@ export function CharacterDetailPage() {
           <EmptyState
             icon={Dices}
             title={`${character.name} todavía no tiene partidas`}
-            description="Cuando juegue la primera, aquí aparecerán su evolución, la distribución de puestos y el detalle de cada noche."
+            description="Cuando juegue la primera, aquí aparecerán sus victorias y el detalle de cada noche."
             action={
               <Link to="/mesa" className="btn btn-primary">
                 <CirclePlay size={17} aria-hidden="true" />
-                Iniciar una partida
+                Ir a Partida
               </Link>
             }
           />
         </div>
       ) : (
         <>
-          {/* Evolución */}
+          {/* Evolución de victorias */}
           <section className="panel animate-rise mt-5 p-4 sm:p-6" aria-labelledby="evolution-title">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h2 id="evolution-title" className="font-display text-xl font-semibold tracking-tight text-cream">
-                  Evolución
-                </h2>
-                <p className="mt-1 text-sm text-mist">
-                  {chartMode === 'position'
-                    ? 'Puesto obtenido en cada partida. Arriba está el 1º lugar: mientras más alta la línea, mejor.'
-                    : 'Suma acumulada de puestos a lo largo del tiempo. Cada tramo añade el puesto de una partida.'}
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-1 rounded-2xl border border-white/[0.08] bg-night-950/45 p-1" role="group" aria-label="Tipo de gráfica">
-                <button
-                  type="button"
-                  aria-pressed={chartMode === 'position'}
-                  onClick={() => setChartMode('position')}
-                  className={cn(
-                    'rounded-xl px-3 py-1.5 text-xs font-semibold transition',
-                    chartMode === 'position' ? 'bg-brand-500 text-white shadow' : 'text-mist hover:text-cream',
-                  )}
-                >
-                  Puesto por partida
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={chartMode === 'cumulative'}
-                  onClick={() => setChartMode('cumulative')}
-                  className={cn(
-                    'rounded-xl px-3 py-1.5 text-xs font-semibold transition',
-                    chartMode === 'cumulative' ? 'bg-brand-500 text-white shadow' : 'text-mist hover:text-cream',
-                  )}
-                >
-                  Suma acumulada
-                </button>
-              </div>
+            <div>
+              <h2 id="evolution-title" className="font-display text-xl font-semibold tracking-tight text-cream">
+                Evolución de victorias
+              </h2>
+              <p className="mt-1 text-sm text-mist">
+                Victorias acumuladas partida a partida. Solo las victorias hacen subir la línea.
+              </p>
             </div>
 
-            <div className="mt-5 h-64 w-full sm:h-72" aria-label="Gráfica de evolución del personaje" role="img">
+            <div className="mt-5 h-64 w-full sm:h-72" aria-label="Gráfica de victorias acumuladas del personaje" role="img">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={evolution} margin={{ top: 10, right: 16, left: -18, bottom: 4 }}>
                   <CartesianGrid stroke="rgba(160,174,255,0.09)" vertical={false} />
@@ -324,13 +243,7 @@ export function CharacterDetailPage() {
                     minTickGap={16}
                   />
                   <YAxis
-                    reversed={chartMode === 'position'}
-                    domain={chartMode === 'position' ? [1, maxPlayersForChart] : [0, 'auto']}
-                    ticks={
-                      chartMode === 'position'
-                        ? Array.from({ length: maxPlayersForChart }, (_, index) => index + 1)
-                        : undefined
-                    }
+                    domain={[0, 'auto']}
                     allowDecimals={false}
                     tick={{ fill: '#98a3c7', fontSize: 11 }}
                     axisLine={false}
@@ -349,20 +262,23 @@ export function CharacterDetailPage() {
                     }}
                     labelStyle={{ color: '#adaeff', fontWeight: 700, marginBottom: 4 }}
                     itemStyle={{ color: '#f5f1e6' }}
+                    formatter={(value, _name, item) => {
+                      const point = item?.payload as { playerCount?: number } | undefined
+                      return [`${value} victorias`, `de ${point?.playerCount ?? 0} jugadores`]
+                    }}
                     labelFormatter={(_label, payload) => {
-                      const point = payload?.[0]?.payload as { date?: string; playerCount?: number } | undefined
-                      if (!point?.date) return ''
-                      return `${capitalize(formatGameDate(point.date, 'medium'))} · ${point.playerCount} jugadores`
+                      const point = payload?.[0]?.payload as { date?: string } | undefined
+                      return point?.date ? capitalize(formatGameDate(point.date, 'medium')) : ''
                     }}
                   />
                   <Line
                     type="monotone"
-                    dataKey={chartMode === 'position' ? 'position' : 'cumulative'}
-                    name={chartMode === 'position' ? 'Puesto' : 'Suma acumulada'}
-                    stroke={chartColor}
+                    dataKey="winsCumulative"
+                    name="Victorias acumuladas"
+                    stroke="#f6c453"
                     strokeWidth={3}
-                    dot={{ r: 4.5, fill: chartColor, stroke: '#0a0f25', strokeWidth: 2 }}
-                    activeDot={{ r: 6.5, fill: chartColor, stroke: '#0a0f25', strokeWidth: 2.5 }}
+                    dot={{ r: 4.5, fill: '#f6c453', stroke: '#0a0f25', strokeWidth: 2 }}
+                    activeDot={{ r: 6.5, fill: '#f6c453', stroke: '#0a0f25', strokeWidth: 2.5 }}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -440,19 +356,9 @@ export function CharacterDetailPage() {
                     )}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-mist">Colores con los que ha jugado</dt>
-                  <dd className="mt-2 flex flex-wrap gap-1.5">
-                    {topColors.map((item) => (
-                      <span
-                        key={item.color}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5"
-                      >
-                        <ColorBadge color={item.color} size="sm" />
-                        <span className="tabular pr-1 text-[0.66rem] font-bold text-mist">×{item.count}</span>
-                      </span>
-                    ))}
-                  </dd>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="text-mist">Días distintos jugados</dt>
+                  <dd className="tabular font-semibold text-cream">{distinctDays}</dd>
                 </div>
               </dl>
             </section>
@@ -474,35 +380,36 @@ export function CharacterDetailPage() {
             </div>
 
             <ol className="mt-4 space-y-2">
-              {recentHistory.slice(0, visibleHistory).map((entry) => {
-                const info = getColor(entry.player.color)
-                return (
-                  <li
-                    key={entry.player.id}
-                    className={cn(
-                      'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border px-3 py-2.5 sm:px-4',
-                      entry.position === 1
-                        ? 'border-parques-yellow/25 bg-parques-yellow/[0.05]'
-                        : 'border-white/[0.06] bg-white/[0.025]',
-                    )}
-                  >
-                    <span className="inline-flex min-w-0 flex-1 items-center gap-2.5">
-                      <CalendarDays size={15} className="shrink-0 text-brand-300" aria-hidden="true" />
-                      <span className="truncate text-sm font-semibold text-cream">
-                        {capitalize(formatGameDate(entry.game.played_on, 'long'))}
-                      </span>
+              {recentHistory.slice(0, visibleHistory).map((entry) => (
+                <li
+                  key={entry.player.id}
+                  className={cn(
+                    'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border px-3 py-2.5 sm:px-4',
+                    entry.position === 1
+                      ? 'border-parques-yellow/25 bg-parques-yellow/[0.05]'
+                      : 'border-white/[0.06] bg-white/[0.025]',
+                  )}
+                >
+                  <span className="inline-flex min-w-0 flex-1 items-center gap-2.5">
+                    <CalendarDays size={15} className="shrink-0 text-brand-300" aria-hidden="true" />
+                    <span className="truncate text-sm font-semibold text-cream">
+                      {capitalize(formatGameDate(entry.game.played_on, 'long'))}
                     </span>
-                    <span className="flex items-center gap-2">
-                      <span className="text-xs text-fog">
-                        {entry.position}º de {entry.playerCount}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="text-xs text-fog">
+                      {entry.position}º de {entry.playerCount}
+                    </span>
+                    {entry.position === 1 ? (
+                      <span className="rounded-full border border-parques-yellow/30 bg-parques-yellow/10 px-2 py-0.5 text-[0.62rem] font-bold tracking-wide text-parques-yellow uppercase">
+                        Ganó
                       </span>
+                    ) : (
                       <PositionBadge position={entry.position} size="sm" />
-                      <ColorBadge color={entry.player.color} size="sm" />
-                      <span className="sr-only">{info.label}</span>
-                    </span>
-                  </li>
-                )
-              })}
+                    )}
+                  </span>
+                </li>
+              ))}
             </ol>
 
             {visibleHistory < recentHistory.length ? (

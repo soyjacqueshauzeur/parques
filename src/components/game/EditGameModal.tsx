@@ -4,13 +4,11 @@ import { AlertCircle, LoaderCircle, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import { updateFinishedGame } from '../../lib/api'
 import { characterOrFallback } from '../../lib/characters'
-import { getColor } from '../../lib/colors'
 import { formatGameDate, ordinal } from '../../lib/format'
 import type { GameWithPlayers } from '../../lib/metrics'
 import { APP_DATA_KEY } from '../../lib/queryClient'
 import type { Character } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
-import { ColorBadge } from '../ui/Badges'
 import { Modal } from '../ui/Modal'
 
 interface EditGameModalProps {
@@ -121,17 +119,15 @@ export function EditGameModal({ open, game, charactersById, onClose }: EditGameM
           <div className="space-y-2">
             {players.map((player) => {
               const character = characterOrFallback(player.character_id, charactersById)
-              const info = getColor(player.color)
               const position = positions[player.id] ?? player.position
               return (
                 <div
                   key={player.id}
                   className="panel-inset flex items-center gap-2.5 px-3 py-2.5"
                 >
-                  <Avatar character={character} size="xs" colorHex={info.hex} />
+                  <Avatar character={character} size="xs" />
                   <div className="min-w-0 flex-1 leading-tight">
                     <p className="truncate text-sm font-semibold text-cream">{character.name}</p>
-                    <ColorBadge color={player.color} size="sm" className="mt-1" />
                   </div>
                   <label htmlFor={`position-${player.id}`} className="sr-only">
                     Puesto de {character.name}

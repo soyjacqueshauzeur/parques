@@ -8,10 +8,19 @@ import {
   getPeriodRange,
   getRanking,
   getUnranked,
+  withRankingPositions,
 } from './metrics'
 
 function character(id: string, name: string): Character {
-  return { id, name, photo_path: null, is_active: true, created_at: '', updated_at: '' }
+  return {
+    id,
+    name,
+    photo_path: null,
+    is_active: true,
+    last_played_at: null,
+    created_at: '',
+    updated_at: '',
+  }
 }
 
 function game(id: string, playedOn: string, status: Game['status'] = 'finished'): Game {
@@ -65,40 +74,68 @@ const data: AppData = {
 }
 
 describe('métricas de personajes', () => {
-  it('solo cuenta partidas finalizadas y calcula suma, promedio y victorias', () => {
+  it('solo cuenta partidas finalizadas y calcula partidas, victorias y porcentaje', () => {
     const stats = computeCharacterStats(data)
     const anaStats = stats.find((item) => item.character.id === 'ana')!
     expect(anaStats.games).toBe(4)
-    expect(anaStats.totalPositions).toBe(6)
     expect(anaStats.wins).toBe(2)
-    expect(anaStats.podiums).toBe(4)
-    expect(anaStats.average).toBeCloseTo(1.5)
     expect(anaStats.winRate).toBeCloseTo(0.5)
+    expect(anaStats.totalPositions).toBe(6)
+    expect(anaStats.average).toBeCloseTo(1.5)
     expect(anaStats.bestPosition).toBe(1)
-    expect(anaStats.distribution[1]).toBe(2)
-    expect(anaStats.distribution[2]).toBe(2)
   })
 
-  it('ordena por menor suma de puestos', () => {
+  it('ordena el ranking por más victorias', () => {
     const ranking = getRanking(computeCharacterStats(data))
-    expect(ranking.map((item) => item.character.id)).toEqual(['luis', 'sol', 'ana'])
-    expect(ranking.map((item) => item.totalPositions)).toEqual([4, 5, 6])
+    // Luis y Ana empatan a 2 victorias; Luis tiene mejor % (2/3 > 2/4).
+    expect(ranking.map((item) => item.character.id)).toEqual(['luis', 'ana', 'sol'])
+    expect(ranking.map((item) => item.wins)).toEqual([2, 2, 0])
   })
 
-  it('desempata por victorias y luego por promedio', () => {
+  it('desempata por % de victorias y luego más partidas', () => {
     const base = computeCharacterStats(data)
-    const a = { ...base[0], games: 2, totalPositions: 4, wins: 1, average: 2 }
-    const b = { ...base[1], games: 2, totalPositions: 4, wins: 2, average: 2 }
-    const c = { ...base[2], games: 2, totalPositions: 4, wins: 1, average: 1.5 }
+    const a = { ...base[0], games: 2, wins: 1, winRate: 0.5 }
+    const b = { ...base[1], games: 2, wins: 2, winRate: 1 }
+    const c = { ...base[2], games: 3, wins: 1, winRate: 1 / 3 }
     const ranking = getRanking([a, b, c])
-    expect(ranking.map((item) => item.character.id)).toEqual(['luis', 'sol', 'ana'])
+    expect(ranking.map((item) => item.character.id)).toEqual(['luis', 'ana', 'sol'])
+  })
+
+  it('comparte puesto cuando dos personajes tienen las mismas partidas y victorias', () => {
+    const base = computeCharacterStats(data)
+    const withId = (item: (typeof base)[number], id: string, name: string) => ({
+      ...item,
+      character: { ...item.character, id, name },
+    })
+    const top = { ...withId(base[0], 'top', 'Top'), games: 4, wins: 3, winRate: 3 / 4 }
+    const tiedA = { ...withId(base[0], 'tie-a', 'Ana'), games: 3, wins: 1, winRate: 1 / 3 }
+    const tiedB = { ...withId(base[1], 'tie-b', 'Luis'), games: 3, wins: 1, winRate: 1 / 3 }
+    const last = { ...withId(base[2], 'last', 'Sol'), games: 2, wins: 0, winRate: 0 }
+    const ranked = withRankingPositions(getRanking([top, tiedA, tiedB, last]))
+    expect(ranked.map((item) => item.row.character.id)).toEqual(['top', 'tie-a', 'tie-b', 'last'])
+    expect(ranked.map((item) => item.rank)).toEqual([1, 2, 2, 4])
+    expect(ranked.map((item) => item.tied)).toEqual([false, true, true, false])
+  })
+
+  it('calcula rangos de día, semana, mes y año', () => {
+    // 27 de diciembre de 2026 es domingo.
+    const now = new Date(2026, 11, 27, 12)
+    expect(getPeriodRange('day', now)).toEqual({ from: '2026-12-27', to: '2026-12-27' })
+    expect(getPeriodRange('week', now)).toEqual({ from: '2026-12-21', to: '2026-12-27' })
+    expect(getPeriodRange('month', now)).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(getPeriodRange('year', now)).toEqual({ from: '2026-01-01', to: '2026-12-31' })
   })
 
   it('filtra por periodo y deja a los personajes sin partidas fuera del ranking', () => {
-    const stats = computeCharacterStats(data, getPeriodRange('year', new Date(2026, 11, 27)))
-    expect(stats.find((item) => item.character.id === 'luis')!.games).toBe(2)
-    const ranking = getRanking(stats)
-    expect(ranking.map((item) => item.character.id)).toEqual(['luis', 'ana', 'sol'])
+    const yearStats = computeCharacterStats(data, getPeriodRange('year', new Date(2026, 11, 27)))
+    const ranking = getRanking(yearStats)
+    // En 2026: Ana 2 victorias, Luis 1 victoria, Sol 0.
+    expect(ranking.map((item) => item.character.id)).toEqual(['ana', 'luis', 'sol'])
+    expect(ranking.map((item) => item.wins)).toEqual([2, 1, 0])
+
+    const weekStats = computeCharacterStats(data, getPeriodRange('week', new Date(2026, 11, 27)))
+    expect(getRanking(weekStats)).toHaveLength(0)
+
     const unranked = getUnranked(computeCharacterStats({ ...data, games: [], gamePlayers: [] }))
     expect(unranked).toHaveLength(3)
   })
@@ -109,11 +146,12 @@ describe('métricas de personajes', () => {
     expect(finished.some((item) => item.id === 'g5')).toBe(false)
   })
 
-  it('construye la evolución acumulada en orden cronológico', () => {
+  it('construye la evolución de puestos y victorias acumuladas en orden cronológico', () => {
     const anaStats = computeCharacterStats(data).find((item) => item.character.id === 'ana')!
     const evolution = buildEvolution(anaStats.history)
     expect(evolution.map((point) => point.position)).toEqual([2, 1, 2, 1])
     expect(evolution.map((point) => point.cumulative)).toEqual([2, 3, 5, 6])
+    expect(evolution.map((point) => point.winsCumulative)).toEqual([0, 1, 1, 2])
   })
 
   it('valida que los puestos sean únicos y completos', () => {

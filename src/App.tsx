@@ -12,14 +12,8 @@ const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })),
 )
 const MesaPage = lazy(() => import('./pages/MesaPage').then((module) => ({ default: module.MesaPage })))
-const RankingPage = lazy(() =>
-  import('./pages/RankingPage').then((module) => ({ default: module.RankingPage })),
-)
 const HistoryPage = lazy(() =>
   import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage })),
-)
-const CharactersPage = lazy(() =>
-  import('./pages/CharactersPage').then((module) => ({ default: module.CharactersPage })),
 )
 const CharacterDetailPage = lazy(() =>
   import('./pages/CharacterDetailPage').then((module) => ({ default: module.CharacterDetailPage })),
@@ -37,10 +31,11 @@ function AppRoutes() {
       <Route element={<AppShell />}>
         <Route index element={<DashboardPage />} />
         <Route path="mesa" element={<MesaPage />} />
-        <Route path="ranking" element={<RankingPage />} />
         <Route path="historial" element={<HistoryPage />} />
-        <Route path="personajes" element={<CharactersPage />} />
         <Route path="personajes/:id" element={<CharacterDetailPage />} />
+        {/* Secciones fusionadas: enlaces antiguos vuelven a su nueva ubicación */}
+        <Route path="ranking" element={<Navigate to="/" replace />} />
+        <Route path="personajes" element={<Navigate to="/mesa" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

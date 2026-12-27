@@ -1,16 +1,14 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, History } from 'lucide-react'
 import { cn } from '../../lib/cn'
-import { getColor } from '../../lib/colors'
 import { formatGameDate, ordinal } from '../../lib/format'
-import type { Character, ColorKey } from '../../lib/types'
+import type { Character } from '../../lib/types'
 import { Avatar } from '../ui/Avatar'
-import { ColorBadge, PositionBadge } from '../ui/Badges'
+import { PositionBadge } from '../ui/Badges'
 import { Modal } from '../ui/Modal'
 
 export interface ResultRow {
   character: Character
-  color: ColorKey
   position: number
 }
 
@@ -61,7 +59,6 @@ export function GameResultDialog({ open, playedOn, results, onClose, onNewGame }
       <div className="rounded-3xl border border-white/[0.07] bg-night-950/35 p-4 sm:p-5">
         <div className="flex items-end justify-center gap-2.5 sm:gap-4">
           {podiumOrder.map((row) => {
-            const info = getColor(row.color)
             const isFirst = row.position === 1
             return (
               <div
@@ -77,14 +74,13 @@ export function GameResultDialog({ open, playedOn, results, onClose, onNewGame }
                 style={isFirst ? { order: 2 } : row.position === 2 ? { order: 1 } : { order: 3 }}
               >
                 <PositionBadge position={row.position} size={isFirst ? 'md' : 'sm'} className="absolute -top-3 left-1/2 -translate-x-1/2" />
-                <Avatar character={row.character} size={isFirst ? 'md' : 'sm'} colorHex={info.hex} />
+                <Avatar character={row.character} size={isFirst ? 'md' : 'sm'} />
                 <p className="font-display mt-2 w-full truncate text-sm font-semibold text-cream sm:text-base">
                   {row.character.name}
                 </p>
-                <p className="mt-0.5 text-[0.65rem] font-semibold" style={{ color: info.ink }}>
+                <p className="mt-0.5 text-[0.65rem] font-semibold text-mist">
                   {isFirst ? 'Campeón de la mesa' : `${ordinal(row.position)} puesto`}
                 </p>
-                <ColorBadge color={row.color} size="sm" className="mt-2 hidden sm:inline-flex" />
               </div>
             )
           })}
@@ -93,16 +89,14 @@ export function GameResultDialog({ open, playedOn, results, onClose, onNewGame }
         {rest.length > 0 ? (
           <div className="mt-5 space-y-1.5 border-t border-white/[0.07] pt-4">
             {rest.map((row) => {
-              const info = getColor(row.color)
               return (
                 <div
                   key={row.position}
                   className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2"
                 >
                   <PositionBadge position={row.position} size="sm" />
-                  <Avatar character={row.character} size="xs" colorHex={info.hex} />
+                  <Avatar character={row.character} size="xs" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-cream">{row.character.name}</span>
-                  <ColorBadge color={row.color} size="sm" />
                 </div>
               )
             })}

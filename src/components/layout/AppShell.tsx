@@ -10,7 +10,6 @@ import {
   LogOut,
   ShieldCheck,
   Trophy,
-  UsersRound,
   type LucideIcon,
 } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -28,11 +27,9 @@ interface NavEntry {
 }
 
 const NAV_ENTRIES: NavEntry[] = [
-  { to: '/', label: 'Inicio', shortLabel: 'Inicio', icon: LayoutDashboard, end: true },
+  { to: '/', label: 'Así va la casa', shortLabel: 'Así va la casa', icon: LayoutDashboard, end: true },
   { to: '/mesa', label: 'Partida', shortLabel: 'Partida', icon: CirclePlay },
-  { to: '/ranking', label: 'Ranking', shortLabel: 'Ranking', icon: Trophy },
   { to: '/historial', label: 'Historial', shortLabel: 'Historial', icon: History },
-  { to: '/personajes', label: 'Personajes', shortLabel: 'Personajes', icon: UsersRound },
 ]
 
 function Brand({ compact = false }: { compact?: boolean }) {
@@ -66,13 +63,13 @@ export function AppShell() {
   return (
     <div className="relative min-h-dvh">
       {/* Sidebar de escritorio */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[16.75rem] flex-col border-r border-white/[0.06] bg-night-950/60 px-5 py-6 backdrop-blur-2xl lg:flex">
-        <div className="px-1">
+      <aside className="thin-scroll fixed inset-y-0 left-0 z-30 hidden w-[16.75rem] flex-col overflow-y-auto overscroll-contain border-r border-white/[0.06] bg-night-950/60 px-5 py-6 backdrop-blur-2xl lg:flex">
+        <div className="shrink-0 px-1">
           <Brand />
         </div>
 
-        <p className="mt-9 mb-2 px-3 text-[0.62rem] font-bold tracking-[0.22em] text-fog uppercase">La casa</p>
-        <nav aria-label="Navegación principal" className="flex flex-col gap-1.5">
+        <p className="mt-9 mb-2 shrink-0 px-3 text-[0.62rem] font-bold tracking-[0.22em] text-fog uppercase">La casa</p>
+        <nav aria-label="Navegación principal" className="flex shrink-0 flex-col gap-1.5">
           {NAV_ENTRIES.map((entry) => (
             <NavLink
               key={entry.to}
@@ -86,17 +83,19 @@ export function AppShell() {
           ))}
         </nav>
 
-        <div className="mt-auto space-y-3 pt-6">
-          <div className="panel-soft relative overflow-hidden p-4">
+        <div className="mt-auto shrink-0 space-y-3 pt-6">
+          <div className="sidebar-tip panel-soft relative overflow-hidden p-4">
             <div aria-hidden="true" className="absolute -top-10 -right-8 h-24 w-24 rounded-full bg-parques-yellow/15 blur-2xl" />
             <div className="flex items-center gap-2 text-parques-yellow">
               <Trophy size={15} aria-hidden="true" />
               <p className="text-[0.62rem] font-bold tracking-[0.18em] uppercase">Regla de oro</p>
             </div>
             <p className="font-display mt-2 text-[0.95rem] leading-snug font-semibold text-cream">
-              Gana quien tenga la menor suma de puestos.
+              Gana quien tenga más victorias.
             </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-mist">Empates: más victorias y mejor promedio.</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-mist">
+              Empate: mejor % de victorias y luego más partidas.
+            </p>
             <ParquesTileStrip className="mt-3" tiles={10} />
           </div>
 
@@ -170,7 +169,7 @@ export function AppShell() {
         aria-label="Navegación principal"
         className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-night-950/92 backdrop-blur-2xl lg:hidden"
       >
-        <div className="mx-auto grid h-[4.35rem] max-w-lg grid-cols-5 items-stretch px-1.5">
+        <div className="mx-auto grid h-[4.35rem] max-w-md grid-cols-3 items-stretch px-3 sm:px-8">
           {NAV_ENTRIES.map((entry) => (
             <NavLink
               key={entry.to}

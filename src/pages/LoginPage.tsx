@@ -95,7 +95,7 @@ function BoardArt() {
       >
         <div className="rounded-2xl border border-brand-400/30 bg-[#11152f]/92 px-4 py-3 shadow-[0_18px_40px_-16px_rgba(0,0,0,.9)] backdrop-blur-xl">
           <p className="text-[0.62rem] font-bold tracking-[0.16em] text-brand-300 uppercase">Regla de la casa</p>
-          <p className="font-display mt-0.5 text-sm font-semibold text-cream">Menor suma de puestos gana</p>
+          <p className="font-display mt-0.5 text-sm font-semibold text-cream">Gana quien tenga más victorias</p>
           <ParquesTileStrip className="mt-2" tiles={9} />
         </div>
       </div>
@@ -165,8 +165,8 @@ export function LoginPage() {
               </span>
             </h1>
             <p className="mx-auto mt-5 max-w-md text-[0.98rem] leading-relaxed text-mist sm:text-lg lg:mx-0">
-              Elijan sus personajes, repartan los colores y que la mesa hable. Aquí quedan los puestos, las
-              victorias y la gloria de cada noche.
+              Elijan sus personajes y que la mesa hable. Aquí quedan las victorias, el ranking y la gloria de cada
+              noche.
             </p>
 
             <div className="mt-8 hidden justify-center lg:flex lg:justify-start">
@@ -178,10 +178,10 @@ export function LoginPage() {
                 <span className="h-1.5 w-1.5 rounded-full bg-parques-yellow" /> 2 a 8 personajes
               </span>
               <span className="inline-flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-parques-blue" /> Color distinto por partida
+                <span className="h-1.5 w-1.5 rounded-full bg-parques-blue" /> Ranking por victorias
               </span>
               <span className="inline-flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-parques-green" /> Historial y ranking siempre listos
+                <span className="h-1.5 w-1.5 rounded-full bg-parques-green" /> Historial y calendario siempre listos
               </span>
             </div>
           </section>

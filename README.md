@@ -9,15 +9,17 @@ El marcador de las noches de Parqués de la familia Hauzeur. **No es un juego**:
 
 ## Qué incluye
 
+La app quedó simplificada en tres secciones: **Así va la casa**, **Partida** e **Historial**.
+
 - **Login simple** con usuario familiar y contraseña. Las altas están deshabilitadas y solo el usuario autorizado puede leer o escribir datos (RLS por `auth.user_id()` + permisos para `authenticated`).
-- **Inicio (dashboard):** estadísticas generales, mapa de calor estilo GitHub con los días jugados, calendario mensual con histórico y detalle del día seleccionado.
-- **Agregar partida manual:** permite registrar una partida ya jugada en cualquier fecha (personajes, colores y puestos). Se puede **editar** (fecha y puestos) o **eliminar**.
-- **Mesa de juego:** se eligen de 2 a 8 personajes; cada uno recibe un color distinto de la paleta de Parqués. Al pulsar **Partida iniciada** se guarda la partida en curso (se retoma si se recarga o cierra sesión). Los puestos se asignan tocando a los personajes en orden de llegada y se finaliza con confirmación.
-- **Personajes = jugadores:** 8 fichas base editables (`Personaje 1`…`Personaje 8`), con nombre, foto opcional del repositorio y estado activo/archivado. El color es por partida, no fijo.
-- **Ranking:** menor **suma de puestos** gana. Desempate: más victorias, menor promedio, más partidas. Filtros por periodo (todo, año, mes, rango).
-- **Ficha del personaje:** suma, partidas, promedio, victorias, podios, % de victorias, evolución (puesto por partida / suma acumulada), distribución de puestos y partidas recientes.
+- **Así va la casa (inicio):** estadísticas generales, tarjeta del líder con su foto, **ranking del 2º al último** con selector **Día / Semana / Mes / Año**, mapa de calor estilo GitHub, calendario mensual y detalle del día seleccionado.
+- **Ranking:** gana quien tenga **más victorias** en el periodo elegido. Desempate: mejor % de victorias y luego más partidas. Si dos personajes tienen las mismas partidas y victorias, comparten puesto (2º, 2º, 4º…). Solo se muestran partidas, victorias y % de victorias.
+- **Partida:** reúne la selección de jugadores y la gestión de personajes. Se muestran todos los personajes con sus estadísticas (partidas, victorias y %): primero los **activos** y abajo en gris los **inactivos**. Se eligen de 2 a 8 activos, se pulsa **Partida iniciada**, se selecciona al ganador y se finaliza; los puestos 2º en adelante se reparten al azar. Un personaje que no juega en 7 días pasa automáticamente a inactivo y puede reactivarse con un botón.
+- **Agregar partida manual:** permite registrar una partida ya jugada en cualquier fecha eligiendo personajes y ganador. Se puede **editar** (fecha y puestos) o **eliminar** desde el detalle del día o el historial.
+- **Ficha del personaje:** partidas, victorias, % de victorias, evolución de victorias acumuladas, distribución de puestos y partidas recientes.
 - **Historial:** todas las partidas finalizadas con filtros por personaje y fechas, edición y eliminación.
 - **Fotos:** se guardan optimizadas en `public/characters/`; mientras no haya foto se muestra un avatar con la inicial.
+- **Colores:** ya no se muestran en la interfaz. La base de datos sigue guardando un color aleatorio por participante para mantener compatibilidad con el esquema.
 
 ## Arquitectura
 
@@ -38,17 +40,17 @@ Navegador (GitHub Pages, SPA estática)
 
 | Tabla | Campos relevantes |
 | --- | --- |
-| `characters` | `id`, `name` (único sin distinguir mayúsculas), `photo_path`, `is_active` |
+| `characters` | `id`, `name` (único sin distinguir mayúsculas), `photo_path`, `is_active`, `last_played_at` |
 | `games` | `id`, `played_on` (DATE), `status` (`in_progress` / `finished`), `started_at`, `finished_at` |
 | `game_players` | `game_id`, `character_id`, `color`, `position`; únicos por partida: personaje, color y puesto |
 
 ### Reglas
 
 - Entre 2 y 8 participantes por partida.
-- Colores disponibles: amarillo, azul, rojo, verde, naranja, morado, rosa y cian; no se repiten dentro de una partida.
-- Puestos únicos del 1 al N, sin empates (N = número de participantes).
+- Puestos únicos del 1 al N, sin empates (N = número de participantes). Solo el 1º se elige manualmente; del 2º al último se asignan al azar.
+- Los colores son internos y aleatorios (8 colores válidos, sin repetir por partida); no se muestran en la interfaz.
 - Solo se pueden editar fecha y puestos de una partida finalizada; para corregir los participantes hay que eliminarla y volver a registrarla.
-- Un personaje con partidas no se elimina: se archiva, conservando su historial.
+- Un personaje que no juega durante 7 días pasa a inactivo automáticamente. Los personajes inactivos aparecen al final, en gris, y pueden reactivarse desde **Partida**.
 
 ## Desarrollo local
 
@@ -108,8 +110,8 @@ neon data-api refresh-schema --database neondb
 
 1. Deja la imagen original en `img/` (ignorada por Git) o pásala directamente.
 2. Ejecuta `pnpm photos:optimize img/<archivo> <slug>`; por ejemplo `pnpm photos:optimize img/Tita tita`.
-3. La foto queda en `public/characters/<slug>.webp` y aparece en el selector de la pantalla **Personajes**.
-4. Asigna la foto al personaje desde **Personajes → Editar** (o desde su ficha).
+3. La foto queda en `public/characters/<slug>.webp` y aparece en el selector de foto al editar un personaje.
+4. Asigna la foto desde **Partida → lápiz de editar** en la tarjeta del personaje (o desde su ficha).
 
 Las fotos se publican con el sitio, por lo que un cambio de foto requiere commit y nuevo despliegue.
 
