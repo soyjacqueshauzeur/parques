@@ -33,7 +33,7 @@ import {
   type HeatmapDay,
 } from '../lib/calendar'
 import { cn } from '../lib/cn'
-import { capitalize, formatGameDate, pluralize, todayISO } from '../lib/format'
+import { capitalize, formatGameDate, formatPercent, pluralize, todayISO } from '../lib/format'
 import {
   computeCharacterStats,
   getFinishedGames,
@@ -305,18 +305,41 @@ export function DashboardPage() {
           accent="#3fcb8e"
           delay={60}
         />
-        <StatCard
-          icon={Trophy}
-          label="Líder actual"
-          value={leader ? leader.character.name : '—'}
-          hint={
-            leader
-              ? `Suma ${leader.totalPositions} · ${leader.games} ${pluralize(leader.games, 'partida', 'partidas')}`
-              : 'Se estrena con la primera partida'
-          }
-          accent="#f6c453"
-          delay={120}
-        />
+        {leader ? (
+          <Link to={`/personajes/${leader.character.id}`} className="panel animate-rise overflow-hidden" style={{ animationDelay: '120ms' }}>
+            <div className="relative aspect-square w-full overflow-hidden">
+              <img
+                src={leader.character.photo_path ? `/${leader.character.photo_path}` : undefined}
+                alt={leader.character.name}
+                className="h-full w-full object-cover transition duration-500 hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/60 to-transparent" />
+              <div className="absolute top-2 left-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-parques-yellow/30 bg-night-950/70 px-2 py-0.5 text-[0.6rem] font-bold text-parques-yellow backdrop-blur-md">
+                  <Trophy size={10} aria-hidden="true" />
+                  LÍDER
+                </span>
+              </div>
+              <div className="absolute inset-x-0 bottom-0 p-3">
+                <p className="font-display truncate text-lg leading-none font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                  {leader.character.name}
+                </p>
+                <p className="mt-1 text-[0.65rem] font-semibold text-cream/80">
+                  {leader.wins} {pluralize(leader.wins, 'victoria', 'victorias')} · {formatPercent(leader.winRate)}
+                </p>
+              </div>
+            </div>
+          </Link>
+        ) : (
+          <StatCard
+            icon={Trophy}
+            label="Líder actual"
+            value="—"
+            hint="Se estrena con la primera partida"
+            accent="#f6c453"
+            delay={120}
+          />
+        )}
         <StatCard
           icon={UsersRound}
           label="Personajes activos"

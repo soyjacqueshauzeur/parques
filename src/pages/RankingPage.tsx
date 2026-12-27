@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, CalendarRange, ChevronRight, CirclePlay, Crown, Info, Trophy } from 'lucide-react'
+import { ArrowRight, CalendarRange, ChevronRight, CirclePlay, Crown, Trophy } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../components/ui/Avatar'
 import { PositionBadge } from '../components/ui/Badges'
@@ -188,34 +188,25 @@ export function RankingPage() {
                     {leader.character.name}
                   </h2>
                   <p className="mt-2 max-w-md text-sm leading-relaxed text-mist">
-                    La suma más baja de la casa: {leader.totalPositions}{' '}
-                    {pluralize(leader.totalPositions, 'punto', 'puntos')} en {leader.games}{' '}
-                    {pluralize(leader.games, 'partida', 'partidas')}.
+                    {leader.wins} {pluralize(leader.wins, 'victoria', 'victorias')} en {leader.games}{' '}
+                    {pluralize(leader.games, 'partida', 'partidas')} ({formatPercent(leader.winRate)} de victorias).
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="rounded-full border border-parques-yellow/30 bg-parques-yellow/10 px-3 py-1 text-xs font-semibold text-parques-yellow">
-                      {leader.wins} {pluralize(leader.wins, 'victoria', 'victorias')}
-                    </span>
-                    <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-mist">
-                      {leader.podiums} {pluralize(leader.podiums, 'podio', 'podios')}
-                    </span>
-                  </div>
                 </div>
               </div>
 
               <div className="grid shrink-0 grid-cols-3 gap-2.5 sm:gap-3">
                 <div className="rounded-2xl border border-parques-yellow/25 bg-parques-yellow/[0.07] px-3 py-3.5 text-center sm:px-5">
-                  <p className="text-[0.62rem] font-bold tracking-[0.14em] text-parques-yellow/80 uppercase">Suma</p>
-                  <p className="font-display tabular mt-1 text-3xl font-bold text-cream sm:text-4xl">{leader.totalPositions}</p>
-                </div>
-                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3 py-3.5 text-center sm:px-5">
-                  <p className="text-[0.62rem] font-bold tracking-[0.14em] text-fog uppercase">Partidas</p>
+                  <p className="text-[0.62rem] font-bold tracking-[0.14em] text-parques-yellow/80 uppercase">Partidas</p>
                   <p className="font-display tabular mt-1 text-3xl font-bold text-cream sm:text-4xl">{leader.games}</p>
                 </div>
                 <div className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3 py-3.5 text-center sm:px-5">
-                  <p className="text-[0.62rem] font-bold tracking-[0.14em] text-fog uppercase">Promedio</p>
+                  <p className="text-[0.62rem] font-bold tracking-[0.14em] text-fog uppercase">Victorias</p>
+                  <p className="font-display tabular mt-1 text-3xl font-bold text-cream sm:text-4xl">{leader.wins}</p>
+                </div>
+                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3 py-3.5 text-center sm:px-5">
+                  <p className="text-[0.62rem] font-bold tracking-[0.14em] text-fog uppercase">% Victorias</p>
                   <p className="font-display tabular mt-1 text-3xl font-bold text-cream sm:text-4xl">
-                    {formatDecimal(leader.average, 1)}
+                    {formatPercent(leader.winRate)}
                   </p>
                 </div>
               </div>
@@ -228,10 +219,6 @@ export function RankingPage() {
               <h2 id="ranking-table-title" className="font-display text-lg font-semibold text-cream">
                 Clasificación completa
               </h2>
-              <span className="inline-flex items-center gap-1.5 text-xs text-fog">
-                <Info size={13} aria-hidden="true" />
-                Podio: puestos 1º a 3º
-              </span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
@@ -239,11 +226,8 @@ export function RankingPage() {
                   <tr className="text-[0.64rem] font-bold tracking-[0.14em] text-fog uppercase">
                     <th scope="col" className="px-5 py-3 font-bold">#</th>
                     <th scope="col" className="px-3 py-3 font-bold">Personaje</th>
-                    <th scope="col" className="px-3 py-3 text-right font-bold">Suma</th>
                     <th scope="col" className="px-3 py-3 text-right font-bold">Partidas</th>
-                    <th scope="col" className="px-3 py-3 text-right font-bold">Promedio</th>
                     <th scope="col" className="px-3 py-3 text-right font-bold">Victorias</th>
-                    <th scope="col" className="px-3 py-3 text-right font-bold">Podios</th>
                     <th scope="col" className="px-3 py-3 text-right font-bold">% victorias</th>
                     <th scope="col" className="px-5 py-3 text-right font-bold">
                       <span className="sr-only">Ver ficha</span>
@@ -276,13 +260,8 @@ export function RankingPage() {
                           ) : null}
                         </Link>
                       </td>
-                      <td className="font-display tabular px-3 py-3.5 text-right text-xl font-bold text-cream">
-                        {row.totalPositions}
-                      </td>
                       <td className="tabular px-3 py-3.5 text-right text-mist">{row.games}</td>
-                      <td className="tabular px-3 py-3.5 text-right text-mist">{formatDecimal(row.average, 2)}</td>
                       <td className="tabular px-3 py-3.5 text-right font-semibold text-cream">{row.wins}</td>
-                      <td className="tabular px-3 py-3.5 text-right text-mist">{row.podiums}</td>
                       <td className="tabular px-3 py-3.5 text-right text-mist">{formatPercent(row.winRate)}</td>
                       <td className="px-5 py-3.5 text-right align-middle">
                         <Link
@@ -300,7 +279,6 @@ export function RankingPage() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] px-5 py-3.5 text-xs text-fog">
               <span>Desempate: 1) más victorias, 2) menor promedio, 3) más partidas.</span>
-              <span>Menor suma de puestos = mejor posición.</span>
             </div>
           </section>
 

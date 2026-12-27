@@ -165,8 +165,8 @@ export function computeCharacterStats(data: AppData, range?: DateRange): Charact
 }
 
 /**
- * Ranking: menor suma de puestos. Desempate: más victorias, menor promedio,
- * más partidas y, por último, nombre. Solo entran personajes con partidas.
+ * Ranking: más victorias. Desempate: menor promedio de puestos, más partidas,
+ * y por último nombre. Solo entran personajes con partidas.
  */
 export function getRanking(stats: CharacterStats[]): CharacterStats[] {
   return stats
@@ -174,7 +174,6 @@ export function getRanking(stats: CharacterStats[]): CharacterStats[] {
     .slice()
     .sort(
       (a, b) =>
-        a.totalPositions - b.totalPositions ||
         b.wins - a.wins ||
         a.average - b.average ||
         b.games - a.games ||
