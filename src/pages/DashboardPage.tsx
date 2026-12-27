@@ -48,7 +48,6 @@ import {
 import { APP_DATA_KEY } from '../lib/queryClient'
 
 const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
-const HEAT_STEP = 15 // 0.75rem de celda + 3px de separación
 const HEATMAP_WEEKS = 53
 
 const PERIOD_OPTIONS: Array<{ value: PeriodPreset; label: string }> = [
@@ -137,53 +136,48 @@ function Heatmap({
         </div>
       </div>
 
-      <div ref={scrollRef} className="thin-scroll mt-5 overflow-x-auto pb-2">
-        <div className="min-w-max">
-          <div className="flex gap-[3px]">
-            <div className="w-7 shrink-0" aria-hidden="true" />
-            <div className="relative h-5" style={{ width: heatmap.weeks.length * HEAT_STEP }}>
-              {heatmap.monthLabels.map((item) => (
-                <span
-                  key={`${item.weekIndex}-${item.label}`}
-                  className="absolute top-0 text-[0.65rem] leading-none font-semibold text-fog"
-                  style={{ left: item.weekIndex * HEAT_STEP }}
-                >
-                  {item.label}
-                </span>
-              ))}
-            </div>
-          </div>
+      <div ref={scrollRef} className="heatmap-scroll thin-scroll mt-5">
+        <div className="heatmap-grid">
+          {heatmap.monthLabels.map((item) => (
+            <span
+              key={`${item.weekIndex}-${item.label}`}
+              className="heatmap-month-label"
+              style={{ gridColumn: item.weekIndex + 2, gridRow: 1 }}
+            >
+              {item.label}
+            </span>
+          ))}
 
-          <div className="flex gap-[3px]">
-            <div className="grid w-7 shrink-0 gap-[3px]" aria-hidden="true">
-              {['Lun', '', 'Mié', '', 'Vie', '', 'Dom'].map((label, index) => (
-                <span key={index} className="flex h-3 items-center text-[0.6rem] leading-none text-fog">
-                  {label}
-                </span>
-              ))}
-            </div>
+          {['Lun', '', 'Mié', '', 'Vie', '', 'Dom'].map((label, dayIndex) => (
+            <span
+              key={dayIndex}
+              aria-hidden="true"
+              className="heatmap-weekday"
+              style={{ gridColumn: 1, gridRow: dayIndex + 2 }}
+            >
+              {label}
+            </span>
+          ))}
 
-            {heatmap.weeks.map((week, weekIndex) => (
-              <div key={weekIndex} className="grid gap-[3px]">
-                {week.days.map((day) => (
-                  <button
-                    key={day.date}
-                    type="button"
-                    className={cn(
-                      'heat-cell',
-                      `heat-${day.level}`,
-                      day.isFuture && 'heat-cell-future',
-                      selectedDay === day.date && 'heat-cell-selected',
-                    )}
-                    title={describeDay(day)}
-                    aria-label={describeDay(day)}
-                    aria-pressed={selectedDay === day.date}
-                    onClick={() => onSelectDay(day.date)}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
+          {heatmap.weeks.flatMap((week, weekIndex) =>
+            week.days.map((day, dayIndex) => (
+              <button
+                key={day.date}
+                type="button"
+                className={cn(
+                  'heatmap-cell',
+                  `heat-${day.level}`,
+                  day.isFuture && 'heat-cell-future',
+                  selectedDay === day.date && 'heat-cell-selected',
+                )}
+                style={{ gridColumn: weekIndex + 2, gridRow: dayIndex + 2 }}
+                title={describeDay(day)}
+                aria-label={describeDay(day)}
+                aria-pressed={selectedDay === day.date}
+                onClick={() => onSelectDay(day.date)}
+              />
+            )),
+          )}
         </div>
       </div>
     </section>

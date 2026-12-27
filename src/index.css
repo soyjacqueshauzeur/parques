@@ -506,7 +506,7 @@ select.field option {
     box-shadow 140ms ease;
 }
 
-button.heat-cell:hover {
+button.heat-cell:not(.heat-cell-selected):hover {
   transform: scale(1.22);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
 }
@@ -519,6 +519,75 @@ button.heat-cell:hover {
   box-shadow:
     0 0 0 2px var(--color-night-950),
     0 0 0 4px var(--color-brand-300);
+}
+
+/* Mapa de juego: en móvil/tablet se desplaza en horizontal con cuadritos
+   fijos; en escritorio los cuadritos crecen para ocupar todo el ancho. */
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: 1.75rem repeat(53, 0.75rem);
+  grid-template-rows: 1.15rem;
+  gap: 3px;
+  width: max-content;
+}
+
+.heatmap-month-label {
+  align-self: end;
+  font-size: 0.65rem;
+  line-height: 1;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-fog);
+}
+
+.heatmap-weekday {
+  display: flex;
+  align-items: center;
+  font-size: 0.6rem;
+  line-height: 1;
+  color: var(--color-fog);
+}
+
+button.heatmap-cell {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0.22rem;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+
+button.heatmap-cell:not(.heat-cell-selected):hover {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+
+@media (min-width: 1024px) {
+  .heatmap-scroll {
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+
+  .heatmap-grid {
+    width: 100%;
+    grid-template-columns: 1.75rem repeat(53, minmax(0, 1fr));
+  }
+
+  button.heatmap-cell {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    border-radius: 0.28rem;
+  }
+
+  button.heatmap-cell:not(.heat-cell-selected):hover {
+    transform: scale(1.08);
+  }
 }
 
 /* -------------------------------------------------------------------------- */
