@@ -34,6 +34,11 @@ export const CHARACTER_PHOTOS: CharacterPhoto[] = [
     "path": "characters/arturo.webp"
   },
   {
+    "file": "fer.webp",
+    "name": "Fer",
+    "path": "characters/fer.webp"
+  },
+  {
     "file": "jennifer.webp",
     "name": "Jennifer",
     "path": "characters/jennifer.webp"
