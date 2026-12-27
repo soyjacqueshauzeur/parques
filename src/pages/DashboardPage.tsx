@@ -290,16 +290,20 @@ export function DashboardPage() {
         title="Así va la casa."
         description="Mira de un vistazo qué días se ha jugado, quién lidera y registra las partidas de cualquier fecha."
         actions={
-          <>
-            <button type="button" className="btn btn-secondary" onClick={() => openRecord(selectedDay)}>
+          <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto sm:flex-nowrap">
+            <button
+              type="button"
+              className="btn btn-secondary shrink-0"
+              onClick={() => openRecord(selectedDay)}
+            >
               <CalendarPlus size={17} aria-hidden="true" />
               Agregar partida
             </button>
-            <Link to="/mesa" className="btn btn-primary">
+            <Link to="/mesa" className="btn btn-primary flex-1 sm:flex-none">
               <CirclePlay size={18} aria-hidden="true" />
               Nueva partida
             </Link>
-          </>
+          </div>
         }
       />
 
