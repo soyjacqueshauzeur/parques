@@ -9,6 +9,31 @@ export interface CharacterPhoto {
 
 export const CHARACTER_PHOTOS: CharacterPhoto[] = [
   {
+    "file": "alfredo.webp",
+    "name": "Alfredo",
+    "path": "characters/alfredo.webp"
+  },
+  {
+    "file": "andres.webp",
+    "name": "Andres",
+    "path": "characters/andres.webp"
+  },
+  {
+    "file": "jennifer.webp",
+    "name": "Jennifer",
+    "path": "characters/jennifer.webp"
+  },
+  {
+    "file": "la-mona.webp",
+    "name": "La Mona",
+    "path": "characters/la-mona.webp"
+  },
+  {
+    "file": "lizzete.webp",
+    "name": "Lizzete",
+    "path": "characters/lizzete.webp"
+  },
+  {
     "file": "tita.webp",
     "name": "Tita",
     "path": "characters/tita.webp"
