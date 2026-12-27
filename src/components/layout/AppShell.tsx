@@ -94,7 +94,7 @@ export function AppShell() {
               Gana quien tenga más victorias.
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-mist">
-              Empate: mejor % de victorias y luego más partidas.
+              Empate: queda arriba quien lleve más partidas jugadas.
             </p>
             <ParquesTileStrip className="mt-3" tiles={10} />
           </div>

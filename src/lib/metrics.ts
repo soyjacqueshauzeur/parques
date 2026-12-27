@@ -186,14 +186,14 @@ export function computeCharacterStats(data: AppData, range?: DateRange): Charact
 
 export interface RankedStat {
   row: CharacterStats
-  /** Puesto con empates compartidos: 1, 2, 2, 4… */
+  /** Puesto único y consecutivo: 1, 2, 3… */
   rank: number
-  tied: boolean
 }
 
 /**
- * Ranking: más victorias. Desempate: mejor % de victorias y luego más
- * partidas; por último, nombre. Solo entran personajes con partidas.
+ * Ranking: más victorias. Si hay empate, se favorece a quien lleve más
+ * partidas jugadas; si persiste, orden alfabético. Solo entran personajes
+ * con partidas. Los puestos nunca se repiten.
  */
 export function getRanking(stats: CharacterStats[]): CharacterStats[] {
   return stats
@@ -202,28 +202,14 @@ export function getRanking(stats: CharacterStats[]): CharacterStats[] {
     .sort(
       (a, b) =>
         b.wins - a.wins ||
-        b.winRate - a.winRate ||
         b.games - a.games ||
         a.character.name.localeCompare(b.character.name, 'es'),
     )
 }
 
-/**
- * Asigna puestos de competencia: si dos personajes tienen las mismas
- * partidas y victorias (mismo %) comparten puesto y el siguiente se salta.
- */
+/** Asigna puestos únicos y consecutivos (1º, 2º, 3º…) sin empates repetidos. */
 export function withRankingPositions(ranking: CharacterStats[]): RankedStat[] {
-  const ranks: number[] = []
-  ranking.forEach((row, index) => {
-    const previous = ranking[index - 1]
-    const sameRecord = previous && previous.wins === row.wins && previous.games === row.games
-    ranks[index] = sameRecord ? ranks[index - 1] : index + 1
-  })
-  return ranking.map((row, index) => ({
-    row,
-    rank: ranks[index],
-    tied: (index > 0 && ranks[index] === ranks[index - 1]) || (index < ranking.length - 1 && ranks[index + 1] === ranks[index]),
-  }))
+  return ranking.map((row, index) => ({ row, rank: index + 1 }))
 }
 
 export function buildEvolution(history: CharacterGameEntry[]): EvolutionPoint[] {

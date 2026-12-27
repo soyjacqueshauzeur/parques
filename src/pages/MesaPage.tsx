@@ -151,7 +151,7 @@ function SetupRail({
           </ol>
         )}
         <p className="mt-3 text-[0.68rem] leading-relaxed text-fog">
-          Gana quien tenga más victorias. Empate: mejor % de victorias y luego más partidas.
+          Gana quien tenga más victorias. Empate: queda arriba quien lleve más partidas jugadas.
         </p>
       </section>
     </aside>

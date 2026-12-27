@@ -399,8 +399,8 @@ export function DashboardPage() {
               Tabla de posiciones
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-fog">
-              Del 1º al último con partidas {PERIOD_LABEL[period]}; si empatan en partidas y victorias comparten
-              puesto. Gana quien tenga más victorias.
+              Del 1º al último con partidas {PERIOD_LABEL[period]}. Gana quien tenga más victorias; si empatan,
+              queda arriba quien lleve más partidas jugadas.
             </p>
           </div>
           <div
@@ -464,7 +464,7 @@ export function DashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {rankedRows.map(({ row, rank, tied }) => (
+                {rankedRows.map(({ row, rank }) => (
                   <tr
                     key={row.character.id}
                     className={cn(
@@ -473,16 +473,13 @@ export function DashboardPage() {
                     )}
                   >
                     <td className="py-2.5 pr-1 pl-3 align-middle sm:pr-3 sm:pl-5">
-                      <span className="inline-flex items-center gap-1">
-                        <PositionBadge position={rank} size="sm" />
-                        {tied ? <span className="sr-only">(empatado)</span> : null}
-                      </span>
+                      <PositionBadge position={rank} size="sm" />
                     </td>
                     <td className="min-w-0 px-1 py-2.5 align-middle sm:px-3">
                       <Link
                         to={`/personajes/${row.character.id}`}
                         className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-lg transition hover:text-white sm:gap-2.5"
-                        aria-label={`Ver ficha de ${row.character.name}${tied ? ', empatado' : ''}`}
+                        aria-label={`Ver ficha de ${row.character.name}`}
                       >
                         <Avatar character={row.character} size="xxs" className="sm:hidden" />
                         <Avatar character={row.character} size="xs" className="hidden sm:inline-flex" />

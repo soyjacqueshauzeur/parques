@@ -87,34 +87,34 @@ describe('métricas de personajes', () => {
 
   it('ordena el ranking por más victorias', () => {
     const ranking = getRanking(computeCharacterStats(data))
-    // Luis y Ana empatan a 2 victorias; Luis tiene mejor % (2/3 > 2/4).
-    expect(ranking.map((item) => item.character.id)).toEqual(['luis', 'ana', 'sol'])
+    // Ana y Luis empatan a 2 victorias; Ana lleva más partidas (4 > 3).
+    expect(ranking.map((item) => item.character.id)).toEqual(['ana', 'luis', 'sol'])
     expect(ranking.map((item) => item.wins)).toEqual([2, 2, 0])
   })
 
-  it('desempata por % de victorias y luego más partidas', () => {
+  it('desempata por más partidas jugadas', () => {
     const base = computeCharacterStats(data)
-    const a = { ...base[0], games: 2, wins: 1, winRate: 0.5 }
-    const b = { ...base[1], games: 2, wins: 2, winRate: 1 }
-    const c = { ...base[2], games: 3, wins: 1, winRate: 1 / 3 }
+    const a = { ...base[0], games: 2, wins: 2 }
+    const b = { ...base[1], games: 4, wins: 2 }
+    const c = { ...base[2], games: 3, wins: 1 }
     const ranking = getRanking([a, b, c])
     expect(ranking.map((item) => item.character.id)).toEqual(['luis', 'ana', 'sol'])
   })
 
-  it('comparte puesto cuando dos personajes tienen las mismas partidas y victorias', () => {
+  it('nunca repite puestos: asigna 1º, 2º, 3º y 4º aunque haya empate', () => {
     const base = computeCharacterStats(data)
     const withId = (item: (typeof base)[number], id: string, name: string) => ({
       ...item,
       character: { ...item.character, id, name },
     })
-    const top = { ...withId(base[0], 'top', 'Top'), games: 4, wins: 3, winRate: 3 / 4 }
-    const tiedA = { ...withId(base[0], 'tie-a', 'Ana'), games: 3, wins: 1, winRate: 1 / 3 }
-    const tiedB = { ...withId(base[1], 'tie-b', 'Luis'), games: 3, wins: 1, winRate: 1 / 3 }
-    const last = { ...withId(base[2], 'last', 'Sol'), games: 2, wins: 0, winRate: 0 }
+    const top = { ...withId(base[0], 'top', 'Top'), games: 4, wins: 3 }
+    const tiedA = { ...withId(base[0], 'tie-a', 'Ana'), games: 3, wins: 1 }
+    const tiedB = { ...withId(base[1], 'tie-b', 'Luis'), games: 3, wins: 1 }
+    const last = { ...withId(base[2], 'last', 'Sol'), games: 2, wins: 0 }
     const ranked = withRankingPositions(getRanking([top, tiedA, tiedB, last]))
+    // Ana y Luis empatan en victorias y partidas; el orden alfabético los separa.
     expect(ranked.map((item) => item.row.character.id)).toEqual(['top', 'tie-a', 'tie-b', 'last'])
-    expect(ranked.map((item) => item.rank)).toEqual([1, 2, 2, 4])
-    expect(ranked.map((item) => item.tied)).toEqual([false, true, true, false])
+    expect(ranked.map((item) => item.rank)).toEqual([1, 2, 3, 4])
   })
 
   it('calcula rangos de día, semana, mes y año', () => {
